@@ -955,7 +955,9 @@ function PostForm({
 }) {
     const [fillEnglish, setFillEnglish] = useState(true);
     const active = subsectionForContentType(draft.content_type);
-    const isCoverage = active === "media_coverage";
+    // Every Media Center type gets the same boxes, sources up front included;
+    // Research keeps them under "More options".
+    const sourcesUpFront = section === "press_media";
     // Open the extras when an older post already has something in them.
     const moreInUse = Boolean(
         draft.category ||
@@ -963,7 +965,7 @@ function PostForm({
             draft.press_release_url ||
             draft.hd_photos_url ||
             draft.raw_video_url ||
-            (!isCoverage && draft.sources.some((source) => source.name || source.url))
+            (!sourcesUpFront && draft.sources.some((source) => source.name || source.url))
     );
 
     const setSource = (index: number, changes: Partial<SourceDraft>) =>
@@ -1130,7 +1132,7 @@ function PostForm({
                 />
             </Card>
 
-            {isCoverage && (
+            {sourcesUpFront && (
                 <Card title={t.source} hint={t.sourceHint}>
                     {sourceFields}
                 </Card>
@@ -1204,7 +1206,7 @@ function PostForm({
                         helper={t.categoryHelp}
                     />
 
-                    {!isCoverage && (
+                    {!sourcesUpFront && (
                         <div className="space-y-5 border-t border-ink-200 pt-6">
                             <div>
                                 <h4 className="text-sm font-semibold text-ink-900">{t.source}</h4>
