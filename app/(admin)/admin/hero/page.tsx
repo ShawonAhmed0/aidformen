@@ -1,4 +1,4 @@
-import { getAllCarouselImages, getHeroContent } from "@/lib/content/queries";
+import { getAllCarouselImages, getHeroContentFresh } from "@/lib/content/queries";
 import { HeroEditor } from "@/components/admin/HeroEditor";
 import { CarouselManager } from "@/components/admin/CarouselManager";
 import { getAdminLocale } from "@/lib/i18n/admin-server";
@@ -16,7 +16,7 @@ const copy = {
 
 export default async function AdminHeroPage() {
     const [hero, slides, locale] = await Promise.all([
-        getHeroContent(),
+        getHeroContentFresh(),
         getAllCarouselImages(),
         getAdminLocale(),
     ]);

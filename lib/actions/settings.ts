@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 
 import {
   boolField,
@@ -12,7 +11,9 @@ import {
   requiredText,
   requireAdmin,
   urlField,
+  refreshPublicSite,
 } from "./shared";
+import { contentTags } from "@/lib/content/cache";
 
 /**
  * Site settings are consumed by the navbar, footer, contact page and the
@@ -62,7 +63,7 @@ export async function updateSiteSettings(formData: FormData) {
 
     if (error) return fail(error.message);
 
-    revalidatePath("/", "layout");
+    refreshPublicSite(contentTags.settings);
     return ok();
   });
 }

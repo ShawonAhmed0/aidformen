@@ -1,7 +1,8 @@
-import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { createPublicClient } from "@/lib/supabase/public";
 import { createClient } from "@/lib/supabase/server";
+import { cachedPublic, contentTags, throwIf } from "./cache";
 import type {
   ChatConversation,
   ChatHistoryMessage,
@@ -12,9 +13,12 @@ import type {
  * Fails soft like the rest of the read layer: if the migration has not been
  * run, the widget simply does not render rather than breaking every page.
  */
-export const getChatbotSettings = cache(
+export const getChatbotSettings = cachedPublic(
+  "getChatbotSettings",
   async (): Promise<ChatbotSettings | null> => {
-    const supabase = await createClient();
+    // Read on every public page (the chat widget) and by /api/chat, so it is
+    // cached; saving the chatbot settings expires it.
+    const supabase = createPublicClient();
 
     const { data, error } = await supabase
       .from("chatbot_settings")
@@ -22,10 +26,20 @@ export const getChatbotSettings = cache(
       .limit(1)
       .maybeSingle();
 
-    if (error) console.warn(`[chatbot] settings: ${error.message}`);
+    throwIf("chatbot_settings", error);
     return (data as ChatbotSettings | null) ?? null;
-  }
+  },
+  [contentTags.chatbot],
+  null
 );
+
+/** The admin editor reads fresh, so saving its form never writes back a stale value. */
+export async function getChatbotSettingsFresh(): Promise<ChatbotSettings | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("chatbot_settings").select("*").limit(1).maybeSingle();
+  if (error) console.warn(`[chatbot] settings: ${error.message}`);
+  return (data as ChatbotSettings | null) ?? null;
+}
 
 /**
  * Admin history intentionally selects neither the per-session access token nor

@@ -1,6 +1,9 @@
 import { cache } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { createPublicClient } from "@/lib/supabase/public";
 import { createClient } from "@/lib/supabase/server";
+import { cachedPublic, contentTags } from "./cache";
 import type { MediaAsset, MediaAssetRow } from "@/lib/types/media-library";
 
 function warningMessage(error: unknown): string {
@@ -28,9 +31,8 @@ function warningMessage(error: unknown): string {
  * migration 0015; that should render an empty library rather than break either
  * the public page or the admin panel.
  */
-export const getMediaAssets = cache(async (): Promise<MediaAsset[]> => {
+async function readMediaAssets(supabase: SupabaseClient, strict = false): Promise<MediaAsset[]> {
   try {
-    const supabase = await createClient();
     const { data, error } = await supabase
       .from("media_assets")
       .select(
@@ -40,6 +42,7 @@ export const getMediaAssets = cache(async (): Promise<MediaAsset[]> => {
       .order("object_path", { ascending: true });
 
     if (error) {
+      if (strict) throw new Error(`media_assets: ${error.message}`);
       console.warn(`[media-library] media_assets: ${error.message}`);
       return [];
     }
@@ -57,10 +60,26 @@ export const getMediaAssets = cache(async (): Promise<MediaAsset[]> => {
 
     return assets;
   } catch (error) {
+    if (strict) throw error;
     console.warn(`[media-library] media_assets: ${warningMessage(error)}`);
     return [];
   }
-});
+}
 
-/** Admins currently inspect the same public inventory, including metadata. */
-export const getAllMediaAssets = getMediaAssets;
+/**
+ * The public media archive, cached across visitors. Uploads are indexed by a
+ * database trigger, not an admin action, so this one also expires on a
+ * shorter timer.
+ */
+export const getMediaAssets = cachedPublic(
+  "getMediaAssets",
+  async (): Promise<MediaAsset[]> => readMediaAssets(createPublicClient(), true),
+  [contentTags.media],
+  [],
+  300
+);
+
+/** Admins see the same inventory, always fresh, with their session. */
+export const getAllMediaAssets = cache(async (): Promise<MediaAsset[]> =>
+  readMediaAssets(await createClient())
+);

@@ -1,5 +1,18 @@
-import { createClient } from "@/lib/supabase/server";
+import { revalidatePath, updateTag } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
+
+import { type ContentTag } from "@/lib/content/cache";
+import { createClient } from "@/lib/supabase/server";
+
+/**
+ * After an admin save: expire the cached public reads it changed, so the next
+ * visitor — the admin included — sees the edit at once, and rebuild the pages.
+ * Server Actions only (updateTag refuses anywhere else).
+ */
+export function refreshPublicSite(...tags: ContentTag[]) {
+  for (const tag of tags) updateTag(tag);
+  revalidatePath("/", "layout");
+}
 
 /** Uniform result shape for every server action. */
 export type ActionResult<T = undefined> =

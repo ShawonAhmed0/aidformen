@@ -16,6 +16,8 @@ type DocumentPickerProps = {
     label?: string;
     helper?: string;
     className?: string;
+    /** Refuse Word files: for the post's PDF list. */
+    pdfOnly?: boolean;
 };
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -24,21 +26,25 @@ const copy = {
     bn: {
         document: "ডকুমেন্ট",
         wrongType: "শুধু PDF, DOC অথবা DOCX ফাইল দেওয়া যাবে।",
+        pdfOnly: "শুধু PDF ফাইল দেওয়া যাবে।",
         tooLarge: "ফাইলের আকার ১০ মেগাবাইটের কম হতে হবে।",
         change: "পরিবর্তন",
         remove: "ফাইল সরান",
         drop: "ডকুমেন্ট টেনে আনুন বা ক্লিক করুন",
         hint: "PDF, DOC, DOCX · সর্বোচ্চ ১০ MB",
+        hintPdf: "শুধু PDF · সর্বোচ্চ ১০ MB",
         uploading: "আপলোড হচ্ছে…",
     },
     en: {
         document: "Document",
         wrongType: "Only PDF, DOC or DOCX files are accepted.",
+        pdfOnly: "Only PDF files are accepted.",
         tooLarge: "The file must be smaller than 10 MB.",
         change: "Change",
         remove: "Remove file",
         drop: "Drag a document here or click",
         hint: "PDF, DOC, DOCX · up to 10 MB",
+        hintPdf: "PDF only · up to 10 MB",
         uploading: "Uploading…",
     },
 };
@@ -65,6 +71,7 @@ export function DocumentPicker({
     label,
     helper,
     className,
+    pdfOnly = false,
 }: DocumentPickerProps) {
     const t = copy[useAdminLocale()];
     const fieldLabel = label ?? t.document;
@@ -80,6 +87,10 @@ export function DocumentPicker({
         if (!file) return;
 
         const lowerName = file.name.toLowerCase();
+        if (pdfOnly && file.type !== "application/pdf" && !lowerName.endsWith(".pdf")) {
+            setError(t.pdfOnly);
+            return;
+        }
         const supported =
             file.type === "application/pdf" ||
             file.type === "application/msword" ||
@@ -185,7 +196,7 @@ export function DocumentPicker({
                             {t.drop}
                         </span>
                         <span className="text-xs text-ink-500">
-                            {t.hint}
+                            {pdfOnly ? t.hintPdf : t.hint}
                         </span>
                     </button>
                 )}
@@ -201,7 +212,11 @@ export function DocumentPicker({
             <input
                 ref={inputRef}
                 type="file"
-                accept="application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.pdf,.doc,.docx"
+                accept={
+                    pdfOnly
+                        ? "application/pdf,.pdf"
+                        : "application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.pdf,.doc,.docx"
+                }
                 className="sr-only"
                 aria-label={fieldLabel}
                 onChange={(e) => {

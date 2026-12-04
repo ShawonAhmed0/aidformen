@@ -1,4 +1,4 @@
-import { getChatHistory, getChatbotSettings } from "@/lib/content/chatbot";
+import { getChatHistory, getChatbotSettingsFresh } from "@/lib/content/chatbot";
 import { getAdminLocale } from "@/lib/i18n/admin-server";
 import { ChatHistory } from "@/components/admin/ChatHistory";
 import { ChatbotEditor } from "@/components/admin/ChatbotEditor";
@@ -18,7 +18,7 @@ const copy = {
 
 export default async function AdminChatbotPage() {
     const [settings, conversations, locale] = await Promise.all([
-        getChatbotSettings(),
+        getChatbotSettingsFresh(),
         getChatHistory(),
         getAdminLocale(),
     ]);

@@ -1,4 +1,4 @@
-import { getSiteSettings } from "@/lib/content/queries";
+import { getSiteSettingsFresh } from "@/lib/content/queries";
 import { getAdminLocale } from "@/lib/i18n/admin-server";
 import { SettingsEditor } from "@/components/admin/SettingsEditor";
 
@@ -16,7 +16,7 @@ const copy = {
 };
 
 export default async function AdminSettingsPage() {
-    const [settings, locale] = await Promise.all([getSiteSettings(), getAdminLocale()]);
+    const [settings, locale] = await Promise.all([getSiteSettingsFresh(), getAdminLocale()]);
     const t = copy[locale];
 
     return (

@@ -9,3 +9,11 @@ initBotId({
     { path: "/api/chat/document", method: "POST" },
   ],
 });
+
+/**
+ * Tells the top-of-page progress bar (components/NavigationProgress.tsx) that
+ * a client navigation has begun, so a click shows a response at once.
+ */
+export function onRouterTransitionStart(url: string) {
+  window.dispatchEvent(new CustomEvent("app:navigation-start", { detail: url }));
+}

@@ -7,6 +7,7 @@ import type { AdminLocale } from "@/lib/i18n/admin";
 import { AdminLocaleProvider } from "./AdminLocale";
 import { AdminSidebar } from "./AdminSidebar";
 import { AdminHeader } from "./AdminHeader";
+import { NavigationProgress } from "@/components/NavigationProgress";
 
 type AdminShellProps = {
     user: {
@@ -76,6 +77,7 @@ export function AdminShell({
                 } as React.CSSProperties
             }
         >
+            <NavigationProgress />
             <AdminSidebar
                 orgName={orgName}
                 collapsed={collapsed}

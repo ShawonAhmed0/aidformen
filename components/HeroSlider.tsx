@@ -16,6 +16,11 @@ export default function HeroSlider({
   locale: Locale;
 }) {
   const [index, setIndex] = useState(0);
+  // The first photo is the page's largest paint. It must arrive visible in the
+  // server HTML: faded in from 0, it stayed blank until the JavaScript had
+  // loaded and then took another second — on a slow phone, several seconds of
+  // empty hero. Only later slides fade.
+  const [advanced, setAdvanced] = useState(false);
   const reduceMotion = useReducedMotion();
   // No pause control on the page; reduced-motion visitors get a still photo.
   const paused = Boolean(reduceMotion);
@@ -24,6 +29,7 @@ export default function HeroSlider({
     if (images.length < 2 || paused) return;
 
     const timer = window.setInterval(() => {
+      setAdvanced(true);
       setIndex((previous) => (previous + 1) % images.length);
     }, 6000);
 
@@ -41,7 +47,13 @@ export default function HeroSlider({
       <AnimatePresence mode="sync">
         <motion.div
           key={slide.id}
-          initial={reduceMotion ? false : { opacity: 0, scale: 1.04 }}
+          initial={
+            reduceMotion
+              ? false
+              : advanced
+                ? { opacity: 0, scale: 1.04 }
+                : { opacity: 1, scale: 1.04 }
+          }
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0 }}
           transition={{
@@ -55,6 +67,7 @@ export default function HeroSlider({
             alt={pick(locale, slide.alt_text, slide.alt_text_en)}
             fill
             preload={index === 0}
+            fetchPriority={index === 0 ? "high" : undefined}
             sizes="100vw"
             className="object-contain sm:object-cover"
             style={{ objectPosition: focalPosition(slide.focal_x, slide.focal_y) }}

@@ -1,6 +1,8 @@
 import { cache } from "react";
 
+import { createPublicClient } from "@/lib/supabase/public";
 import { createClient } from "@/lib/supabase/server";
+import { cachedPublic, contentTags, throwIf } from "./cache";
 import type {
   CarouselImage,
   HeroContent,
@@ -18,81 +20,107 @@ import type {
  * the migration has not been run yet — callers render their fallback instead.
  * Errors are logged so problems stay visible in the server console.
  *
- * Each fetcher is wrapped in React `cache()` so it runs once per request no
- * matter how many components ask for it. The layout, its metadata and the page
- * all call getSiteSettings(), which was three identical queries per render.
+ * Public reads are cached across visitors (cachedPublic) and read through the
+ * cookie-free client: the database is in Seoul, and a fresh query per visit
+ * was most of a page's load time. Admin saves expire the matching tag. Admin
+ * reads further down stay per-request, with the admin's session.
  */
 
 function warn(scope: string, error: { message: string } | null) {
   if (error) console.warn(`[content] ${scope}: ${error.message}`);
 }
 
-export const getHeroContent = cache(async (): Promise<HeroContent | null> => {
-  const supabase = await createClient();
+export const getHeroContent = cachedPublic(
+  "getHeroContent",
+  async (): Promise<HeroContent | null> => {
+    const supabase = createPublicClient();
 
-  const { data, error } = await supabase
-    .from("hero_content")
-    .select("*")
-    .order("updated_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    const { data, error } = await supabase
+      .from("hero_content")
+      .select("*")
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
 
-  warn("hero_content", error);
-  return (data as HeroContent | null) ?? null;
-});
+    throwIf("hero_content", error);
+    return (data as HeroContent | null) ?? null;
+  },
+  [contentTags.hero],
+  null
+);
 
-export const getCarouselImages = cache(async (): Promise<CarouselImage[]> => {
-  const supabase = await createClient();
+export const getCarouselImages = cachedPublic(
+  "getCarouselImages",
+  async (): Promise<CarouselImage[]> => {
+    const supabase = createPublicClient();
 
-  const { data, error } = await supabase
-    .from("carousel_images")
-    .select("*")
-    .eq("is_published", true)
-    .order("sort_order", { ascending: true })
-    .order("created_at", { ascending: true });
+    const { data, error } = await supabase
+      .from("carousel_images")
+      .select("*")
+      .eq("is_published", true)
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: true });
 
-  warn("carousel_images", error);
-  return (data as CarouselImage[] | null) ?? [];
-});
+    throwIf("carousel_images", error);
+    return (data as CarouselImage[] | null) ?? [];
+  },
+  [contentTags.carousel],
+  []
+);
 
-export const getTeamMembers = cache(async (): Promise<TeamMember[]> => {
-  const supabase = await createClient();
+export const getTeamMembers = cachedPublic(
+  "getTeamMembers",
+  async (): Promise<TeamMember[]> => {
+    const supabase = createPublicClient();
 
-  const { data, error } = await supabase
-    .from("team_members")
-    .select("*")
-    .eq("is_published", true)
-    .order("sort_order", { ascending: true });
+    const { data, error } = await supabase
+      .from("team_members")
+      .select("*")
+      .eq("is_published", true)
+      .order("sort_order", { ascending: true });
 
-  warn("team_members", error);
-  return (data as TeamMember[] | null) ?? [];
-});
+    throwIf("team_members", error);
+    return (data as TeamMember[] | null) ?? [];
+  },
+  [contentTags.team],
+  []
+);
 
-export const getSiteSettings = cache(async (): Promise<SiteSettings | null> => {
-  const supabase = await createClient();
+export const getSiteSettings = cachedPublic(
+  "getSiteSettings",
+  async (): Promise<SiteSettings | null> => {
+    const supabase = createPublicClient();
 
-  const { data, error } = await supabase
-    .from("site_settings")
-    .select("*")
-    .limit(1)
-    .maybeSingle();
+    const { data, error } = await supabase
+      .from("site_settings")
+      .select("*")
+      .limit(1)
+      .maybeSingle();
 
-  warn("site_settings", error);
-  return (data as SiteSettings | null) ?? null;
-});
+    throwIf("site_settings", error);
+    return (data as SiteSettings | null) ?? null;
+  },
+  [contentTags.settings],
+  null
+);
 
-export const getVideos = cache(async (): Promise<Video[]> => {
-  const supabase = await createClient();
+export const getVideos = cachedPublic(
+  "getVideos",
+  async (): Promise<Video[]> => {
+    const supabase = createPublicClient();
 
-  const { data, error } = await supabase
-    .from("videos")
-    .select("*")
-    .eq("is_published", true)
-    .order("sort_order", { ascending: true });
+    const { data, error } = await supabase
+      .from("videos")
+      .select("*")
+      .eq("is_published", true)
+      .order("sort_order", { ascending: true });
 
-  warn("videos", error);
-  return (data as Video[] | null) ?? [];
-});
+    throwIf("videos", error);
+    return (data as Video[] | null) ?? [];
+  },
+  [contentTags.videos],
+  []
+);
 
 // ---------------------------------------------------------------------------
 // Admin reads — include unpublished rows. RLS still enforces the admin check;
@@ -139,14 +167,38 @@ export const getAllVideos = cache(async (): Promise<Video[]> => {
 /** Admin only: RLS lets nobody else read the list back. Newest first. */
 export const getNewsletterSubscribers = cache(
   async (): Promise<NewsletterSubscriber[]> => {
-    const supabase = await createClient();
+      const supabase = await createClient();
 
-    const { data, error } = await supabase
-      .from("newsletter_subscribers")
-      .select("id, email, created_at")
-      .order("created_at", { ascending: false });
+      const { data, error } = await supabase
+        .from("newsletter_subscribers")
+        .select("id, email, created_at")
+        .order("created_at", { ascending: false });
 
-    warn("admin:newsletter", error);
-    return (data as NewsletterSubscriber[] | null) ?? [];
-  }
-);
+      warn("admin:newsletter", error);
+      return (data as NewsletterSubscriber[] | null) ?? [];
+    }
+  );
+
+/**
+ * Fresh reads for the admin editors, with the admin's session. An editor
+ * loading the shared cache could show a value a moment old, and saving that
+ * form would quietly write the old value back.
+ */
+export async function getHeroContentFresh(): Promise<HeroContent | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("hero_content")
+    .select("*")
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  warn("admin:hero_content", error);
+  return (data as HeroContent | null) ?? null;
+}
+
+export async function getSiteSettingsFresh(): Promise<SiteSettings | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("site_settings").select("*").limit(1).maybeSingle();
+  warn("admin:site_settings", error);
+  return (data as SiteSettings | null) ?? null;
+}

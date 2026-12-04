@@ -11,7 +11,9 @@ import {
   optionalText,
   requiredText,
   requireAdmin,
+  refreshPublicSite,
 } from "./shared";
+import { contentTags } from "@/lib/content/cache";
 
 export async function updateChatbotSettings(formData: FormData) {
   return guarded(async () => {
@@ -55,7 +57,7 @@ export async function updateChatbotSettings(formData: FormData) {
 
     if (error) return fail(error.message);
 
-    revalidatePath("/", "layout");
+    refreshPublicSite(contentTags.chatbot);
     return ok();
   });
 }

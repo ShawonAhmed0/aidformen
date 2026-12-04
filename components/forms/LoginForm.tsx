@@ -24,6 +24,9 @@ export function LoginForm({ locale, t }: { locale: Locale; t: Dictionary }) {
     const [password, setPassword] = useState("");
     const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
+    // Signed in, now loading the dashboard: the slow part once the password
+    // has been accepted, so it gets its own message instead of a frozen button.
+    const [opening, setOpening] = useState(false);
     const [formError, setFormError] = useState<string | null>(null);
 
     const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -46,20 +49,22 @@ export function LoginForm({ locale, t }: { locale: Locale; t: Dictionary }) {
         }
 
         const user = data.user;
+        setOpening(true);
+        // Start fetching the dashboard while the role is checked.
+        router.prefetch("/admin");
 
-        // A completed/abandoned recovery marker must never carry into a new
-        // ordinary login session, even if the earlier cleanup request failed.
-        await fetch(`/${locale}/auth/recovery-complete`, {
-            method: "POST",
-            cache: "no-store",
-            credentials: "same-origin",
-        }).catch(() => undefined);
-
-        const { data: profile } = await supabase
-            .from("profiles")
-            .select("role")
-            .eq("id", user.id)
-            .single();
+        // Side by side, not one after the other: each is a round trip, and
+        // together they were most of the wait after the password was accepted.
+        const [, { data: profile }] = await Promise.all([
+            // A completed/abandoned recovery marker must never carry into a new
+            // ordinary login session, even if the earlier cleanup request failed.
+            fetch(`/${locale}/auth/recovery-complete`, {
+                method: "POST",
+                cache: "no-store",
+                credentials: "same-origin",
+            }).catch(() => undefined),
+            supabase.from("profiles").select("role").eq("id", user.id).single(),
+        ]);
 
         // Only staff sign in now that member accounts are gone; anyone else
         // goes back to the site rather than to a dashboard that doesn't exist.
@@ -186,7 +191,7 @@ export function LoginForm({ locale, t }: { locale: Locale; t: Dictionary }) {
                             {loading ? (
                                 <>
                                     <Loader2 className="animate-spin" aria-hidden="true" />
-                                    {t.auth.loggingIn}
+                                    {opening ? t.auth.openingDashboard : t.auth.loggingIn}
                                 </>
                             ) : (
                                 <>

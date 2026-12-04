@@ -27,7 +27,6 @@ import {
     updateArchiveEntry,
 } from "@/lib/actions/archive";
 import { translateToEnglish } from "@/lib/actions/translate";
-import { toEmbedUrl } from "@/lib/embed";
 import type { AdminLocale } from "@/lib/i18n/admin";
 import {
     archiveCover,
@@ -56,6 +55,7 @@ import { EditorialTextField } from "./EditorialTextField";
 import { MediaField } from "./MediaField";
 import { DocumentPicker } from "./DocumentPicker";
 import { ArchiveGalleryEditor, type GalleryPhoto } from "./ArchiveGalleryEditor";
+import { ArchiveListEditor, toListDraft, type ListItemDraft } from "./ArchiveListEditors";
 import {
     ArchiveAttachmentsEditor,
     type AttachmentDraft,
@@ -112,17 +112,8 @@ const copy = {
         bodyHelp: "শিরোনাম, তালিকা, লিঙ্ক ও লেখার মাঝে ছবি যোগ করা যায়।",
         media: "ছবি, ভিডিও ও অডিও",
         mediaHint: "সবই ঐচ্ছিক — যা আছে শুধু সেটুকু যোগ করুন।",
-        video: "ভিডিও",
-        videoLink: "ইউটিউব বা ফেসবুক ভিডিওর লিঙ্ক",
         videoFile: "অথবা ছোট ভিডিও ফাইল আপলোড করুন",
         videoFileHelp: "সর্বোচ্চ ৫০ MB। বড় ভিডিও ইউটিউবে তুলে লিঙ্ক দিন।",
-        videoNotEmbeddable:
-            "এই লিঙ্কটি পাতার ভেতরে চালানো যাবে না — দর্শক নতুন ট্যাবে খুলে দেখবেন।",
-        audio: "অডিও",
-        audioHelp: "বক্তব্য, সাক্ষাৎকার বা লেখাটির পাঠ — পাতার উপরে প্লেয়ারে বাজবে।",
-        audioUpload: "অডিও ফাইল",
-        audioUploadHelp: "MP3, M4A, OGG বা WAV · সর্বোচ্চ ২৫ MB",
-        audioLink: "অথবা অডিওর লিঙ্ক",
         source: "মূল সংবাদের উৎস",
         sourceHint: "কোন কোন সংবাদমাধ্যমে প্রকাশিত হয়েছে এবং তাদের লিঙ্ক। একাধিক হলে প্রতিটি আলাদা করে যোগ করুন।",
         sourceName: "সংবাদমাধ্যমের নাম",
@@ -208,18 +199,8 @@ const copy = {
         bodyHelp: "Headings, lists, links and images within the text are supported.",
         media: "Photos, video and audio",
         mediaHint: "All optional — add only what you have.",
-        video: "Video",
-        videoLink: "YouTube or Facebook video link",
         videoFile: "Or upload a small video file",
         videoFileHelp: "Up to 50 MB. Put longer videos on YouTube and paste the link.",
-        videoNotEmbeddable:
-            "This link can't play inside the page — visitors will open it in a new tab.",
-        audio: "Audio",
-        audioHelp:
-            "A statement, an interview, or the post read aloud — plays in a player at the top of the page.",
-        audioUpload: "Audio file",
-        audioUploadHelp: "MP3, M4A, OGG or WAV · up to 25 MB",
-        audioLink: "Or a link to the audio",
         source: "Original sources",
         sourceHint: "Which outlets published it, and the links. Add each outlet separately.",
         sourceName: "Outlet name",
@@ -294,7 +275,8 @@ type Draft = {
     location_en: string;
     event_date: string;
     cover_image_url: string | null;
-    video_url: string;
+    /** YouTube / Facebook links, in order; video_url is written from the first. */
+    videos: ListItemDraft[];
     video_file_url: string | null;
     notice_body: string;
     notice_body_en: string;
@@ -305,7 +287,8 @@ type Draft = {
     press_release_url: string;
     hd_photos_url: string;
     raw_video_url: string;
-    audio_url: string;
+    audios: ListItemDraft[];
+    pdfs: ListItemDraft[];
     sources: SourceDraft[];
     is_published: boolean;
     photos: GalleryPhoto[];
@@ -332,7 +315,7 @@ const emptyDraft = (section: ArchiveSection): Draft => ({
     // Most posts are about something that just happened.
     event_date: new Date().toISOString().slice(0, 10),
     cover_image_url: null,
-    video_url: "",
+    videos: [],
     video_file_url: null,
     notice_body: "",
     notice_body_en: "",
@@ -343,7 +326,8 @@ const emptyDraft = (section: ArchiveSection): Draft => ({
     press_release_url: "",
     hd_photos_url: "",
     raw_video_url: "",
-    audio_url: "",
+    audios: [],
+    pdfs: [],
     sources: [emptySource()],
     is_published: false,
     photos: [],
@@ -365,7 +349,7 @@ const toDraft = (entry: ArchiveEntry): Draft => ({
     location_en: s(entry.location_en),
     event_date: s(entry.event_date),
     cover_image_url: entry.cover_image_url,
-    video_url: s(entry.video_url),
+    videos: toListDraft(entry.videos),
     video_file_url: entry.video_file_url,
     notice_body: s(entry.notice_body),
     notice_body_en: s(entry.notice_body_en),
@@ -376,7 +360,8 @@ const toDraft = (entry: ArchiveEntry): Draft => ({
     press_release_url: s(entry.press_release_url),
     hd_photos_url: s(entry.hd_photos_url),
     raw_video_url: s(entry.raw_video_url),
-    audio_url: s(entry.audio_url),
+    audios: toListDraft(entry.audios),
+    pdfs: toListDraft(entry.pdfs),
     sources: entry.sources.length
         ? entry.sources.map((source) => ({
               name: s(source.name),
@@ -407,7 +392,7 @@ const toDraft = (entry: ArchiveEntry): Draft => ({
  * video still plays on the page.
  */
 function presentationOf(draft: Draft): PostKind {
-    const hasVideo = Boolean(draft.video_url.trim() || draft.video_file_url);
+    const hasVideo = Boolean(draft.videos.some((video) => video.url.trim()) || draft.video_file_url);
     const photos = draft.photos.length;
     const hasText = draft.body.replace(/<[^>]*>/g, "").trim().length > 0;
 
@@ -443,6 +428,9 @@ function englishGaps(draft: Draft): Record<string, string> {
     add("body", draft.body, draft.body_en);
     add("category", draft.category, draft.category_en);
     draft.sources.forEach((source, i) => add(`source.${i}`, source.name, source.name_en));
+    for (const [prefix, items] of [["pdf", draft.pdfs], ["video", draft.videos], ["audio", draft.audios]] as const) {
+        items.forEach((item, i) => add(`${prefix}.${i}`, item.label, item.label_en));
+    }
     draft.photos.forEach((photo, i) => add(`photo.${i}`, photo.caption, photo.caption_en));
     draft.attachments.forEach((item, i) => add(`attachment.${i}`, item.label, item.label_en));
     return gaps;
@@ -462,6 +450,9 @@ function withEnglish(draft: Draft, en: Record<string, string>): Draft {
             ...source,
             name_en: fill(source.name_en, `source.${i}`),
         })),
+        pdfs: draft.pdfs.map((item, i) => ({ ...item, label_en: fill(item.label_en, `pdf.${i}`) })),
+        videos: draft.videos.map((item, i) => ({ ...item, label_en: fill(item.label_en, `video.${i}`) })),
+        audios: draft.audios.map((item, i) => ({ ...item, label_en: fill(item.label_en, `audio.${i}`) })),
         photos: draft.photos.map((photo, i) => ({
             ...photo,
             caption_en: fill(photo.caption_en, `photo.${i}`),
@@ -491,7 +482,6 @@ function toFormData(d: Draft, slug: string, publish: boolean): FormData {
     body.append("location_en", d.location_en);
     body.append("event_date", d.event_date);
     if (d.cover_image_url) body.append("cover_image_url", d.cover_image_url);
-    body.append("video_url", d.video_url);
     if (d.video_file_url) body.append("video_file_url", d.video_file_url);
     body.append("notice_body", d.notice_body);
     body.append("notice_body_en", d.notice_body_en);
@@ -502,7 +492,19 @@ function toFormData(d: Draft, slug: string, publish: boolean): FormData {
     body.append("press_release_url", d.press_release_url);
     body.append("hd_photos_url", d.hd_photos_url);
     body.append("raw_video_url", d.raw_video_url);
-    body.append("audio_url", d.audio_url);
+    // Three ordered lists as parallel fields; boxes left empty are skipped.
+    for (const [prefix, items] of [
+        ["pdf", d.pdfs],
+        ["video", d.videos],
+        ["audio", d.audios],
+    ] as const) {
+        for (const item of items) {
+            if (!item.url.trim()) continue;
+            body.append(`${prefix}_url`, item.url.trim());
+            body.append(`${prefix}_label`, item.label);
+            body.append(`${prefix}_label_en`, item.label_en);
+        }
+    }
     d.sources.forEach((source) => {
         body.append("source_item_name", source.name);
         body.append("source_item_name_en", source.name_en);
@@ -954,10 +956,6 @@ function PostForm({
     const [fillEnglish, setFillEnglish] = useState(true);
     const active = subsectionForContentType(draft.content_type);
     const isCoverage = active === "media_coverage";
-    // A link we cannot frame still works as a link out, so this is a note
-    // rather than a validation error.
-    const linkNotEmbeddable =
-        draft.video_url.trim().length > 0 && !toEmbedUrl(draft.video_url.trim());
     // Open the extras when an older post already has something in them.
     const moreInUse = Boolean(
         draft.category ||
@@ -1147,16 +1145,11 @@ function PostForm({
                 />
 
                 <div className="space-y-4 border-t border-ink-200 pt-5">
-                    <h4 className="text-sm font-semibold text-ink-900">{t.video}</h4>
-                    <LinkField
-                        label={t.videoLink}
-                        value={draft.video_url}
-                        onChange={(value) => patch({ video_url: value })}
-                        placeholder="https://youtube.com/watch?v=…"
+                    <ArchiveListEditor
+                        kind="video"
+                        items={draft.videos}
+                        onChange={(videos) => patch({ videos })}
                     />
-                    {linkNotEmbeddable && (
-                        <p className="text-xs font-medium text-warning">{t.videoNotEmbeddable}</p>
-                    )}
                     <MediaField
                         label={t.videoFile}
                         accept="video"
@@ -1168,31 +1161,19 @@ function PostForm({
                     />
                 </div>
 
-                <div className="space-y-4 border-t border-ink-200 pt-5">
-                    <div>
-                        <h4 className="flex items-center gap-2 text-sm font-semibold text-ink-900">
-                            <Music2 className="size-4 text-brand-700" aria-hidden="true" />
-                            {t.audio}
-                        </h4>
-                        <p className="mt-1 text-sm text-ink-500">{t.audioHelp}</p>
-                    </div>
-                    <MediaField
-                        label={t.audioUpload}
-                        accept="audio"
-                        folder="audio"
-                        value={
-                            draft.audio_url.includes("/storage/v1/object/public/media/audio/")
-                                ? draft.audio_url
-                                : null
-                        }
-                        onChange={(url) => patch({ audio_url: url ?? "" })}
-                        helper={t.audioUploadHelp}
+                <div className="border-t border-ink-200 pt-5">
+                    <ArchiveListEditor
+                        kind="audio"
+                        items={draft.audios}
+                        onChange={(audios) => patch({ audios })}
                     />
-                    <LinkField
-                        label={t.audioLink}
-                        value={draft.audio_url}
-                        onChange={(value) => patch({ audio_url: value })}
-                        placeholder="https://…/audio.mp3"
+                </div>
+
+                <div className="border-t border-ink-200 pt-5">
+                    <ArchiveListEditor
+                        kind="pdf"
+                        items={draft.pdfs}
+                        onChange={(pdfs) => patch({ pdfs })}
                     />
                 </div>
             </Card>

@@ -21,6 +21,8 @@ function niceCeil(n: number) {
 
 type Point = {
   label: string;
+  /** One- or two-letter form for narrow charts, where 12 short names collide. */
+  narrow?: string;
   /** Full name for the tooltip and table, e.g. "November 2026". */
   name: string;
   value: number | null;
@@ -89,6 +91,20 @@ function TableView({
   );
 }
 
+/** Month names under a chart: the short form when it fits, else the narrow one. */
+function AxisLabels({ points }: { points: Point[] }) {
+  return (
+    <div className="ms-9 mt-2 flex" aria-hidden="true">
+      {points.map((p) => (
+        <span key={p.name} className="flex-1 text-center text-2xs text-ink-500">
+          <span className="@lg:hidden">{p.narrow ?? p.label}</span>
+          <span className="hidden @lg:inline">{p.label}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 /** Vertical bars from one baseline. Columns past today (null) draw nothing. */
 export function ColumnChart({
   points,
@@ -108,7 +124,7 @@ export function ColumnChart({
   const peakIndex = values.indexOf(peak);
 
   return (
-    <div>
+    <div className="@container">
       <div className="relative ms-9 h-44">
         <Ticks max={max} format={format} />
         <div className="absolute inset-0 flex">
@@ -150,13 +166,7 @@ export function ColumnChart({
           })}
         </div>
       </div>
-      <div className="ms-9 mt-2 flex" aria-hidden="true">
-        {points.map((p) => (
-          <span key={p.name} className="flex-1 text-center text-2xs text-ink-500">
-            {p.label}
-          </span>
-        ))}
-      </div>
+      <AxisLabels points={points} />
       <TableView points={points} format={format} label={tableLabel} />
     </div>
   );
@@ -185,7 +195,7 @@ export function GrowthLine({
   const last = drawn.at(-1);
 
   return (
-    <div>
+    <div className="@container">
       <div className="relative ms-9 h-44">
         <Ticks max={max} format={format} />
         {drawn.length > 0 && (
@@ -245,13 +255,7 @@ export function GrowthLine({
           )}
         </div>
       </div>
-      <div className="ms-9 mt-2 flex" aria-hidden="true">
-        {points.map((p) => (
-          <span key={p.name} className="flex-1 text-center text-2xs text-ink-500">
-            {p.label}
-          </span>
-        ))}
-      </div>
+      <AxisLabels points={points} />
       <TableView points={points} format={format} label={tableLabel} />
     </div>
   );

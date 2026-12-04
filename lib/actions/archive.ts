@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { legacyMarkdownToHtml } from "@/lib/editorial/legacy";
@@ -12,9 +11,11 @@ import {
   archiveSlugFromTitle,
   archiveSlugWithSequence,
   isArchiveSlug,
+  readArchiveItems,
   MAX_ARCHIVE_ATTACHMENTS,
   MAX_ARCHIVE_PHOTOS,
   MAX_ARCHIVE_REFERENCE_PHOTOS,
+  MAX_ARCHIVE_LIST_ITEMS,
   MAX_ARCHIVE_SOURCES,
   postKinds,
   sectionForContentType,
@@ -33,7 +34,9 @@ import {
   requiredText,
   requireAdmin,
   FieldError,
+  refreshPublicSite,
 } from "./shared";
+import { contentTags } from "@/lib/content/cache";
 
 function editorialField(
   formData: FormData,
@@ -109,7 +112,6 @@ function fieldsFrom(formData: FormData) {
     // hrefField rather than urlField: an entry migrated from `activities` can
     // still point at a file in /public, which is a path and not a URL.
     cover_image_url: secureMediaHref(formData, "cover_image_url", "কভার ছবি"),
-    video_url: httpsUrlField(formData, "video_url", "ভিডিওর লিঙ্ক"),
     video_file_url: httpsUrlField(formData, "video_file_url", "ভিডিও ফাইল"),
     notice_body: editorialField(formData, "notice_body", 80000, "ইভেন্ট নোটিশ"),
     notice_body_en: editorialField(
@@ -149,9 +151,64 @@ function fieldsFrom(formData: FormData) {
     ),
     hd_photos_url: httpsUrlField(formData, "hd_photos_url", "HD ছবির ফোল্ডার"),
     raw_video_url: httpsUrlField(formData, "raw_video_url", "Raw ভিডিও ফোল্ডার"),
-    audio_url: httpsUrlField(formData, "audio_url", "অডিও"),
     ...sourcesFrom(formData),
+    ...mediaListsFrom(formData),
     is_published: boolField(formData, "is_published"),
+  };
+}
+
+/**
+ * One ordered list of PDFs, videos or audios, sent as parallel
+ * `<prefix>_url` / `<prefix>_label` / `<prefix>_label_en` fields. Empty rows
+ * are dropped; every link must be https.
+ */
+function listFrom(formData: FormData, prefix: string, what: string) {
+  const urls = formData.getAll(`${prefix}_url`).map(String);
+  const labels = formData.getAll(`${prefix}_label`).map(String);
+  const labelsEn = formData.getAll(`${prefix}_label_en`).map(String);
+
+  const items: { url: string; label: string | null; label_en: string | null }[] = [];
+  urls.forEach((raw, i) => {
+    const value = raw.trim();
+    if (!value) return;
+    let url: string | null = null;
+    try {
+      const parsed = new URL(value);
+      if (parsed.protocol === "https:") url = parsed.toString();
+    } catch {
+      /* reported below */
+    }
+    if (!url) {
+      throw new FieldError(`${what} ${i + 1}-এর লিঙ্ক অবশ্যই https:// দিয়ে শুরু হওয়া সম্পূর্ণ লিঙ্ক হতে হবে।`);
+    }
+    const label = labels[i]?.trim() || null;
+    const labelEn = labelsEn[i]?.trim() || null;
+    if ((label?.length ?? 0) > 300 || (labelEn?.length ?? 0) > 300) {
+      throw new FieldError(`${what}-এর নাম সর্বোচ্চ ৩০০ অক্ষরের হতে পারে।`);
+    }
+    items.push({ url, label, label_en: labelEn });
+  });
+
+  if (items.length > MAX_ARCHIVE_LIST_ITEMS) {
+    throw new FieldError(`একটি পোস্টে সর্বোচ্চ ${MAX_ARCHIVE_LIST_ITEMS}টি ${what} দেওয়া যাবে।`);
+  }
+  return items;
+}
+
+/**
+ * PDFs, videos and audios (migration 0023). video_url / audio_url are still
+ * written from the first of each, so the post kind and older readers work.
+ */
+function mediaListsFrom(formData: FormData) {
+  const pdfs = listFrom(formData, "pdf", "PDF");
+  const videos = listFrom(formData, "video", "ভিডিও");
+  const audios = listFrom(formData, "audio", "অডিও");
+  return {
+    pdfs,
+    videos,
+    audios,
+    video_url: videos[0]?.url ?? null,
+    audio_url: audios[0]?.url ?? null,
   };
 }
 
@@ -511,7 +568,7 @@ export async function createArchiveEntry(formData: FormData) {
       return fail(attachmentError);
     }
 
-    revalidatePath("/", "layout");
+    refreshPublicSite(contentTags.archive, contentTags.media);
     return ok();
   });
 }
@@ -528,7 +585,7 @@ export async function updateArchiveEntry(formData: FormData) {
 
     const { data: existing, error: existingError } = await auth.supabase
       .from("archive_entries")
-      .select("slug, cover_image_url, video_file_url, audio_url, press_release_url")
+      .select("slug, cover_image_url, video_file_url, audio_url, press_release_url, pdfs, audios")
       .eq("id", id)
       .maybeSingle();
 
@@ -588,24 +645,33 @@ export async function updateArchiveEntry(formData: FormData) {
       .map((attachment) => attachment.file_url)
       .filter((url) => !keptAttachments.has(url));
 
+    // PDFs and audios are lists now: a file is dropped only when it is in
+    // neither new list. Comparing audio_url alone would delete a recording
+    // that had merely moved down the list.
+    const keptFiles = new Set([...next.pdfs, ...next.audios].map((item) => item.url));
+    const droppedFiles = [
+      ...readArchiveItems(existing?.pdfs),
+      ...readArchiveItems(existing?.audios, existing?.audio_url as string | null),
+    ]
+      .map((item) => item.url)
+      .filter((url) => !keptFiles.has(url));
+
     await deleteMediaByUrls([
       ...droppedPhotos,
       ...droppedAttachments,
+      ...droppedFiles,
       existing?.cover_image_url !== next.cover_image_url
         ? (existing?.cover_image_url as string | undefined)
         : null,
       existing?.video_file_url !== next.video_file_url
         ? (existing?.video_file_url as string | undefined)
         : null,
-      existing?.audio_url !== next.audio_url
-        ? (existing?.audio_url as string | undefined)
-        : null,
       existing?.press_release_url !== next.press_release_url
         ? (existing?.press_release_url as string | undefined)
         : null,
     ]);
 
-    revalidatePath("/", "layout");
+    refreshPublicSite(contentTags.archive, contentTags.media);
     return ok();
   });
 }
@@ -621,7 +687,7 @@ export async function deleteArchiveEntry(formData: FormData) {
     // entry, and after that there is nothing left to tell us what to clean up.
     const { data: entry } = await auth.supabase
       .from("archive_entries")
-      .select("cover_image_url, video_file_url, audio_url, press_release_url")
+      .select("cover_image_url, video_file_url, audio_url, press_release_url, pdfs, audios")
       .eq("id", id)
       .maybeSingle();
 
@@ -644,13 +710,14 @@ export async function deleteArchiveEntry(formData: FormData) {
       ...((attachments as { file_url: string }[] | null) ?? []).map(
         (attachment) => attachment.file_url
       ),
+      ...readArchiveItems(entry?.pdfs).map((item) => item.url),
+      ...readArchiveItems(entry?.audios, entry?.audio_url as string | null).map((item) => item.url),
       entry?.cover_image_url as string | undefined,
       entry?.video_file_url as string | undefined,
-      entry?.audio_url as string | undefined,
       entry?.press_release_url as string | undefined,
     ]);
 
-    revalidatePath("/", "layout");
+    refreshPublicSite(contentTags.archive, contentTags.media);
     return ok();
   });
 }
@@ -698,7 +765,7 @@ export async function toggleArchivePublished(formData: FormData) {
 
     if (error) return fail(error.message);
 
-    revalidatePath("/", "layout");
+    refreshPublicSite(contentTags.archive, contentTags.media);
     return ok();
   });
 }

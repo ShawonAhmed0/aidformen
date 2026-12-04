@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cachedPublic, contentTags } from "./cache";
+
 /**
  * The foundation's YouTube channel, read from its public upload feed.
  *
@@ -84,22 +86,25 @@ async function bestThumbnail(id: string) {
  *
  * Returns [] on any failure; the caller falls back to the admin-managed list.
  */
-export async function getYouTubeUploads(limit: number): Promise<YouTubeVideo[]> {
-  let xml: string;
-  try {
-    const response = await fetch(FEED_URL, {
-      next: { revalidate: REVALIDATE_SECONDS, tags: ["youtube-uploads"] },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    if (!response.ok) {
-      console.warn(`[youtube] feed returned ${response.status}`);
-      return [];
-    }
-    xml = await response.text();
-  } catch (error) {
-    console.warn("[youtube] feed unavailable:", error);
-    return [];
-  }
+export const getYouTubeUploads = cachedPublic(
+  "getYouTubeUploads",
+  readYouTubeUploads,
+  [contentTags.youtube],
+  [],
+  REVALIDATE_SECONDS
+);
+
+// The feed fetch is cached by fetch(), but the HEAD checks for each video's
+// best thumbnail are not, so the whole result is cached above instead.
+async function readYouTubeUploads(limit: number): Promise<YouTubeVideo[]> {
+  // Throws on failure so the empty result isn't cached for an hour; the
+  // cachedPublic wrapper turns it into [] for this request only.
+  const response = await fetch(FEED_URL, {
+    next: { revalidate: REVALIDATE_SECONDS, tags: ["youtube-uploads"] },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!response.ok) throw new Error(`feed returned ${response.status}`);
+  const xml = await response.text();
 
   const entries = xml.match(/<entry>[\s\S]*?<\/entry>/g) ?? [];
   const parsed = entries.flatMap((entry) => {

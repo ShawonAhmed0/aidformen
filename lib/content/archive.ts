@@ -1,11 +1,15 @@
 import { cache } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { createPublicClient } from "@/lib/supabase/public";
 import { createClient } from "@/lib/supabase/server";
+import { cachedPublic, contentTags, throwIf } from "./cache";
 import {
   sectionForContentType,
   type ArchiveAttachment,
   type ArchiveEntry,
   type ArchivePhoto,
+  readArchiveItems,
   readArchiveSources,
 } from "@/lib/types/archive";
 
@@ -13,9 +17,9 @@ import {
  * Read side of the archive.
  *
  * Same contract as lib/content/queries.ts: errors are logged and swallowed so a
- * missing table or a wrong policy renders the empty state instead of a 500, and
- * each fetcher is wrapped in React `cache()` so the page and its metadata share
- * one query.
+ * missing table or a wrong policy renders the empty state instead of a 500.
+ * Public reads are cached across visitors under the `archive` tag, which every
+ * archive save expires; the admin read stays per-request with the session.
  *
  * Entries and photos are fetched separately and stitched here rather than with
  * an embedded select. The nested form returns the child rows unordered per
@@ -54,6 +58,9 @@ function normalizeEntryRow(row: EntryRow): EntryRow {
     source_name: row.source_name ?? null,
     source_name_en: row.source_name_en ?? null,
     source_url: row.source_url ?? null,
+    pdfs: readArchiveItems(row.pdfs),
+    videos: readArchiveItems(row.videos, row.video_url),
+    audios: readArchiveItems(row.audios, row.audio_url),
     sources: readArchiveSources(row.sources, {
       source_name: row.source_name ?? null,
       source_name_en: row.source_name_en ?? null,
@@ -62,12 +69,16 @@ function normalizeEntryRow(row: EntryRow): EntryRow {
   };
 }
 
-async function withRelations(rows: EntryRow[]): Promise<ArchiveEntry[]> {
+/** `strict` (public, cached reads) throws on a failed child read instead of
+ * degrading, so a half-loaded post is never stored in the shared cache. */
+async function withRelations(
+  rows: EntryRow[],
+  supabase: SupabaseClient,
+  strict = false
+): Promise<ArchiveEntry[]> {
   if (rows.length === 0) return [];
 
   const normalizedRows = rows.map(normalizeEntryRow);
-
-  const supabase = await createClient();
 
   const ids = normalizedRows.map((row) => row.id);
   const [photosResult, attachmentsResult] = await Promise.all([
@@ -85,6 +96,10 @@ async function withRelations(rows: EntryRow[]): Promise<ArchiveEntry[]> {
       .order("sort_order", { ascending: true }),
   ]);
 
+  if (strict) {
+    throwIf("archive_media", photosResult.error);
+    throwIf("archive_attachments", attachmentsResult.error);
+  }
   warn("archive_media", photosResult.error);
   warn("archive_attachments", attachmentsResult.error);
 
@@ -110,47 +125,43 @@ async function withRelations(rows: EntryRow[]): Promise<ArchiveEntry[]> {
   }));
 }
 
-export const getArchiveEntries = cache(async (): Promise<ArchiveEntry[]> => {
-  const supabase = await createClient();
+export const getArchiveEntries = cachedPublic(
+  "getArchiveEntries",
+  async (): Promise<ArchiveEntry[]> => {
+    const supabase = createPublicClient();
 
-  const { data, error } = await supabase
-    .from("archive_entries")
-    .select("*")
-    .eq("is_published", true)
-    .order("sort_order", { ascending: true })
-    .order("created_at", { ascending: true });
+    const { data, error } = await supabase
+      .from("archive_entries")
+      .select("*")
+      .eq("is_published", true)
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: true });
 
-  warn("archive_entries", error);
-  return withRelations((data as EntryRow[] | null) ?? []);
-});
+    throwIf("archive_entries", error);
+    return withRelations((data as EntryRow[] | null) ?? [], supabase, true);
+  },
+  [contentTags.archive],
+  []
+);
 
 /**
- * A small, server-only set for the detail-page suggestions rail.
- *
- * Fetching a bounded candidate set keeps the article response light. Only
- * entries from the same public section qualify; within it the same content
- * type and category rank first, and the database's newest-first order is the
- * tie-breaker.
+ * A small set for the detail-page suggestions rail. Only entries from the same
+ * public section qualify; within it the same content type and category rank
+ * first, and newest first breaks ties.
  */
 export async function getRelatedArchiveEntries(
   current: ArchiveEntry,
   limit = 4
 ): Promise<ArchiveEntry[]> {
-  const supabase = await createClient();
-  const candidateLimit = Math.max(limit * 3, 12);
-
-  const { data, error } = await supabase
-    .from("archive_entries")
-    .select("*")
-    .eq("is_published", true)
-    .neq("id", current.id)
-    .order("event_date", { ascending: false, nullsFirst: false })
-    .order("created_at", { ascending: false })
-    .limit(candidateLimit);
-
-  warn("related_archive_entries", error);
-  const candidates = await withRelations((data as EntryRow[] | null) ?? []);
-
+  // Drawn from the cached list of published entries rather than a query of
+  // its own, newest first: one cached read serves every article page.
+  const candidates = (await getArchiveEntries())
+    .filter((entry) => entry.id !== current.id)
+    .sort(
+      (a, b) =>
+        (b.event_date ?? "").localeCompare(a.event_date ?? "") ||
+        b.created_at.localeCompare(a.created_at)
+    );
   // Same public section only: the aside's "view all" link points at this
   // entry's section, and a Media Center item under "View all research" read
   // as a mistake.
@@ -184,13 +195,14 @@ export const getAllArchiveEntries = cache(async (): Promise<ArchiveEntry[]> => {
     .order("created_at", { ascending: true });
 
   warn("admin:archive_entries", error);
-  return withRelations((data as EntryRow[] | null) ?? []);
+  return withRelations((data as EntryRow[] | null) ?? [], supabase);
 });
 
 /** One published entry for the server-rendered, shareable detail route. */
-export const getArchiveEntryBySlug = cache(
+export const getArchiveEntryBySlug = cachedPublic(
+  "getArchiveEntryBySlug",
   async (slug: string): Promise<ArchiveEntry | null> => {
-    const supabase = await createClient();
+    const supabase = createPublicClient();
 
     const { data, error } = await supabase
       .from("archive_entries")
@@ -199,26 +211,14 @@ export const getArchiveEntryBySlug = cache(
       .eq("is_published", true)
       .maybeSingle();
 
-    warn("archive_entry_by_slug", error);
-    if (error) {
-      // Keep existing archive links usable during a rolling deployment where
-      // the application can reach production before migration 0012 has added
-      // the slug column. Legacy entries already have a deterministic public
-      // slug in resolveArchiveEntry; searching the published read model lets
-      // those links resolve until the migration backfills the stored value.
-      const legacyEntries = await getArchiveEntries();
-      return (
-        legacyEntries.find(
-          (entry) =>
-            entry.slug === slug ||
-            (!entry.slug && `archive-${entry.id.slice(0, 8)}` === slug)
-        ) ?? null
-      );
-    }
-
+    // A failed read throws (and so isn't cached); a missing slug is a real
+    // answer and caches as null until the next archive save.
+    throwIf("archive_entry_by_slug", error);
     if (!data) return null;
 
-    const [entry] = await withRelations([data as EntryRow]);
+    const [entry] = await withRelations([data as EntryRow], supabase, true);
     return entry ?? null;
-  }
+  },
+  [contentTags.archive],
+  null
 );

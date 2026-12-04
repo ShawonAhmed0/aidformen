@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import Navbar from "@/components/NavBar";
+import { NavigationProgress } from "@/components/NavigationProgress";
 import Footer from "@/components/Footer";
 import { ChatWidget } from "@/components/chat/ChatWidget";
 import { Document } from "@/app/document";
@@ -88,6 +89,7 @@ export default async function PublicLayout({
           {t.nav.skipToContent}
         </a>
 
+        <NavigationProgress />
         <Navbar locale={lang} t={t} settings={settings} />
 
         <div id="main" className="flex-1">

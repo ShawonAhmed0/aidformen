@@ -176,6 +176,7 @@ export default async function ReportsPage({
     const percent = (share: number) =>
         new Intl.NumberFormat(intl[locale], { style: "percent", maximumFractionDigits: 0 }).format(share);
     const monthShort = new Intl.DateTimeFormat(intl[locale], { month: "short", timeZone: "Asia/Dhaka" });
+    const monthNarrow = new Intl.DateTimeFormat(intl[locale], { month: "narrow", timeZone: "Asia/Dhaka" });
     const monthLong = new Intl.DateTimeFormat(intl[locale], { month: "long", year: "numeric", timeZone: "Asia/Dhaka" });
     const dayLong = new Intl.DateTimeFormat(intl[locale], { dateStyle: "long", timeZone: "Asia/Dhaka" });
     const query = `from=${from}&to=${to}`;
@@ -317,6 +318,7 @@ export default async function ReportsPage({
                             <ColumnChart
                                 points={months.map((m) => ({
                                     label: monthShort.format(monthDate(m)),
+                                    narrow: monthNarrow.format(monthDate(m)),
                                     name: monthLong.format(monthDate(m)),
                                     value: m > lastMonth ? null : series.chats[m],
                                     href: `/admin/cases?from=${year}-${pad(m + 1)}-01&to=${monthEnd(m)}`,
@@ -330,6 +332,7 @@ export default async function ReportsPage({
                             <GrowthLine
                                 points={months.map((m) => ({
                                     label: monthShort.format(monthDate(m)),
+                                    narrow: monthNarrow.format(monthDate(m)),
                                     name: monthLong.format(monthDate(m)),
                                     value: m > lastMonth ? null : series.cumulativePeople[m],
                                 }))}

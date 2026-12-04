@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 
 import { deleteImageByUrl } from "./media";
 import {
@@ -12,7 +11,9 @@ import {
   optionalText,
   requiredText,
   requireAdmin,
+  refreshPublicSite,
 } from "./shared";
+import { contentTags } from "@/lib/content/cache";
 
 function fieldsFrom(formData: FormData) {
   return {
@@ -49,7 +50,7 @@ export async function createVideo(formData: FormData) {
 
     if (error) return fail(error.message);
 
-    revalidatePath("/", "layout");
+    refreshPublicSite(contentTags.videos);
     return ok();
   });
 }
@@ -75,7 +76,7 @@ export async function updateVideo(formData: FormData) {
       await deleteImageByUrl(existing.thumbnail_url);
     }
 
-    revalidatePath("/", "layout");
+    refreshPublicSite(contentTags.videos);
     return ok();
   });
 }
@@ -98,7 +99,7 @@ export async function deleteVideo(formData: FormData) {
 
     await deleteImageByUrl(row?.thumbnail_url);
 
-    revalidatePath("/", "layout");
+    refreshPublicSite(contentTags.videos);
     return ok();
   });
 }
@@ -123,7 +124,7 @@ export async function reorderVideos(formData: FormData) {
     const firstError = results.find((r) => r.error)?.error;
     if (firstError) return fail(firstError.message);
 
-    revalidatePath("/", "layout");
+    refreshPublicSite(contentTags.videos);
     return ok();
   });
 }
@@ -142,7 +143,7 @@ export async function toggleVideoPublished(formData: FormData) {
 
     if (error) return fail(error.message);
 
-    revalidatePath("/", "layout");
+    refreshPublicSite(contentTags.videos);
     return ok();
   });
 }

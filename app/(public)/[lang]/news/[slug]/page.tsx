@@ -143,7 +143,8 @@ export default async function NewsDetailPage({ params }: Props) {
   const hasMediaKit = Boolean(
     item.pressReleaseUrl || item.hdPhotosUrl || item.rawVideoUrl,
   );
-  const audioInline = item.audioUrl && canPlayAudioInline(item.audioUrl);
+  const numbered = (template: string, n: number) =>
+    template.replace("{n}", n.toLocaleString(lang === "en" ? "en-GB" : "bn-BD"));
   const coverCaption = item.cover
     ? item.photos.find((photo) => photo.url === item.cover)?.caption
     : undefined;
@@ -261,26 +262,33 @@ export default async function NewsDetailPage({ params }: Props) {
               )}
 
             <div className="mt-10 space-y-12">
-              {/* Any post can carry a recording; it plays in the same player
+              {/* Any post can carry recordings; each plays in the same player
                   as the homepage story rather than the browser's bare one. */}
-              {item.audioUrl &&
-                (audioInline ? (
-                  <div data-print-hide>
+              {item.audios.map((audio, index) => {
+                const title =
+                  audio.label ||
+                  (item.audios.length > 1
+                    ? numbered(t.archive.audioNumbered, index + 1)
+                    : t.archive.listenToPost);
+                return canPlayAudioInline(audio.url) ? (
+                  <div key={`${audio.url}-${index}`} data-print-hide>
                     <HomeAboutAudioPlayer
-                      src={item.audioUrl}
+                      src={audio.url}
                       locale={lang}
                       label={t.archive.audioRecording}
-                      title={t.archive.listenToPost}
+                      title={title}
                       subtitle={item.heading}
                     />
                   </div>
                 ) : (
                   <AudioRecording
-                    url={item.audioUrl}
-                    title={t.archive.audioRecording}
+                    key={`${audio.url}-${index}`}
+                    url={audio.url}
+                    title={audio.label || t.archive.audioRecording}
                     openLabel={t.archive.openAudio}
                   />
-                ))}
+                );
+              })}
 
               {item.body && (
                 <section aria-label={t.archive.overview} data-zoom-body>
@@ -313,61 +321,68 @@ export default async function NewsDetailPage({ params }: Props) {
                 />
               )}
 
-              {(item.fileUrl || item.embedUrl) && (
+              {(item.fileUrl || item.videos.length > 0) && (
                 <section aria-labelledby="video-heading" data-print-keep>
                   <SectionTitle
                     id="video-heading"
                     icon={<Play className="size-5" aria-hidden="true" />}
                   >
-                    {t.archive.videoPreview}
+                    {item.videos.length + (item.fileUrl ? 1 : 0) > 1
+                      ? t.archive.videosTitle
+                      : t.archive.videoPreview}
                   </SectionTitle>
-                  <div className="mt-5 aspect-video overflow-hidden rounded-2xl bg-ink-950">
-                    {item.fileUrl ? (
-                      <video
-                        src={item.fileUrl}
-                        controls
-                        preload="metadata"
-                        playsInline
-                        className="size-full object-contain"
-                      />
-                    ) : (
-                      <iframe
-                        src={item.embedUrl ?? undefined}
-                        title={item.heading}
-                        loading="lazy"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                        className="size-full border-0"
-                      />
+                  <div className="mt-5 space-y-6">
+                    {item.fileUrl && (
+                      <div className="aspect-video overflow-hidden rounded-2xl bg-ink-950">
+                        <video
+                          src={item.fileUrl}
+                          controls
+                          preload="metadata"
+                          playsInline
+                          className="size-full object-contain"
+                        />
+                      </div>
                     )}
-                  </div>
-                </section>
-              )}
-
-              {item.externalUrl && !item.fileUrl && !item.embedUrl && (
-                <section
-                  aria-labelledby="external-video-heading"
-                  className="rounded-2xl border border-ink-200 bg-surface-sunken p-5 sm:p-6"
-                  data-print-keep
-                >
-                  <SectionTitle
-                    id="external-video-heading"
-                    icon={<Play className="size-5" aria-hidden="true" />}
-                  >
-                    {t.archive.videoPreview}
-                  </SectionTitle>
-                  <a
-                    href={item.externalUrl}
-                    target="_blank"
-                    rel="noopener noreferrer external"
-                    className={buttonVariants({
-                      variant: "outline",
-                      className: "mt-4",
+                    {item.videos.map((video, index) => {
+                      const title =
+                        video.label ||
+                        (item.videos.length > 1
+                          ? numbered(t.archive.videoNumbered, index + 1)
+                          : "");
+                      return (
+                        <figure key={`${video.url}-${index}`}>
+                          {video.embedUrl ? (
+                            <div className="aspect-video overflow-hidden rounded-2xl bg-ink-950">
+                              <iframe
+                                src={video.embedUrl}
+                                title={title || item.heading}
+                                loading="lazy"
+                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                allowFullScreen
+                                className="size-full border-0"
+                              />
+                            </div>
+                          ) : (
+                            // A host we can't frame is still worth a click.
+                            <a
+                              href={video.url}
+                              target="_blank"
+                              rel="noopener noreferrer external"
+                              className={buttonVariants({ variant: "outline" })}
+                            >
+                              <ExternalLink className="size-4" aria-hidden="true" />
+                              {t.archive.watchVideo}
+                            </a>
+                          )}
+                          {title && (
+                            <figcaption className="mt-2.5 text-sm font-medium text-ink-700">
+                              {title}
+                            </figcaption>
+                          )}
+                        </figure>
+                      );
                     })}
-                  >
-                    <ExternalLink className="size-4" aria-hidden="true" />
-                    {t.archive.watchVideo}
-                  </a>
+                  </div>
                 </section>
               )}
 
@@ -410,6 +425,39 @@ export default async function NewsDetailPage({ params }: Props) {
                         </figure>
                       </li>
                     ))}
+                  </ul>
+                </section>
+              )}
+
+              {item.pdfs.length > 0 && (
+                <section aria-labelledby="pdfs-heading" data-print-keep>
+                  <SectionTitle
+                    id="pdfs-heading"
+                    icon={<FileText className="size-5" aria-hidden="true" />}
+                  >
+                    {t.archive.pdfsTitle}
+                  </SectionTitle>
+                  <ul className="mt-5 grid gap-3 sm:grid-cols-2">
+                    {item.pdfs.map((pdf, index) => {
+                      const name = pdf.label || numbered(t.archive.pdfNumbered, index + 1);
+                      return (
+                        <li key={`${pdf.url}-${index}`}>
+                          <a
+                            href={pdf.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`${t.archive.openPdf}: ${name}`}
+                            className="group flex min-h-16 items-center gap-3 rounded-xl border border-ink-200 bg-surface px-4 py-3 text-sm font-semibold text-brand-800 transition-ui hover:border-brand-400 hover:bg-brand-50"
+                          >
+                            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700 transition-ui group-hover:bg-surface">
+                              <FileText className="size-4" aria-hidden="true" />
+                            </span>
+                            <span className="min-w-0 flex-1 break-words">{name}</span>
+                            <ExternalLink className="size-4 shrink-0 text-ink-400" aria-hidden="true" />
+                          </a>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </section>
               )}

@@ -14,17 +14,20 @@ export default async function AdminLayout({
 
     if (!user) redirect('/login')
 
-    const { data: profile } = await supabase
-        .from('profiles')
-        .select('full_name, avatar_url, role, can_manage_admins')
-        .eq('id', user.id)
-        .single()
-
-    if (!profile || profile.role !== 'admin') redirect('/')
-
+    // Side by side: each is a round trip, and the admin shell waits on all three.
     // Sidebar branding comes from site_settings so renaming the organisation in
     // /admin/settings updates the admin chrome too.
-    const [settings, locale] = await Promise.all([getSiteSettings(), getAdminLocale()])
+    const [{ data: profile }, settings, locale] = await Promise.all([
+        supabase
+            .from('profiles')
+            .select('full_name, avatar_url, role, can_manage_admins')
+            .eq('id', user.id)
+            .single(),
+        getSiteSettings(),
+        getAdminLocale(),
+    ])
+
+    if (!profile || profile.role !== 'admin') redirect('/')
 
     return (
         <AdminShell

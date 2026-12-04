@@ -343,6 +343,10 @@ export type ArchiveEntry = {
    * single-source columns above mirror the first one.
    */
   sources: ArchiveSource[];
+  /** Ordered lists (migration 0023); video_url / audio_url mirror the first. */
+  pdfs: ArchiveListItem[];
+  videos: ArchiveListItem[];
+  audios: ArchiveListItem[];
   sort_order: number;
   is_published: boolean;
   /** Upload time — orders posts that share a date, or have none. */
@@ -416,6 +420,10 @@ export type ArchiveItem = {
   sourceUrl: string | null;
   /** Outlets with a name, a safe link, or both, in the editor's order. */
   sources: { name: string; url: string | null }[];
+  pdfs: { url: string; label: string }[];
+  /** `embedUrl` is null when the host can't be framed: offered as a link. */
+  videos: { url: string; embedUrl: string | null; label: string }[];
+  audios: { url: string; label: string }[];
   photoCount: number;
   photos: { id: string; url: string; caption: string }[];
   attachments: {
@@ -487,6 +495,43 @@ export function sortArchiveItemsNewestFirst<T extends Pick<ArchiveItem, "dateIso
 }
 
 /** External editorial links are HTTPS-only to prevent mixed-content warnings. */
+/** One PDF, video or audio of a post: where it is, and what to call it. */
+export type ArchiveListItem = {
+  url: string;
+  label: string | null;
+  label_en: string | null;
+};
+
+/** Most items one list can hold; matches the 0023 check constraints. */
+export const MAX_ARCHIVE_LIST_ITEMS = 20;
+
+/**
+ * A stored PDF / video / audio list, made safe to read. Posts saved before
+ * 0023 have only the single video_url / audio_url, which becomes a one-item
+ * list.
+ */
+export function readArchiveItems(raw: unknown, legacyUrl?: string | null): ArchiveListItem[] {
+  const text = (value: unknown) =>
+    typeof value === "string" && value.trim() ? value.trim() : null;
+  const list = Array.isArray(raw)
+    ? raw
+        .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
+        .map((item) => ({ url: text(item.url) ?? "", label: text(item.label), label_en: text(item.label_en) }))
+        .filter((item) => item.url)
+        .slice(0, MAX_ARCHIVE_LIST_ITEMS)
+    : [];
+  if (list.length) return list;
+  const legacy = text(legacyUrl);
+  return legacy ? [{ url: legacy, label: null, label_en: null }] : [];
+}
+
+function resolveItems(locale: Locale, items: ArchiveListItem[] | undefined) {
+  // `?? []`: a row cached before a list existed must not take a page down.
+  return (items ?? [])
+    .map((item) => ({ url: safeHttpsUrl(item.url), label: pick(locale, item.label ?? "", item.label_en) }))
+    .filter((item): item is { url: string; label: string } => Boolean(item.url));
+}
+
 export type ArchiveSource = {
   name: string | null;
   name_en: string | null;
@@ -574,12 +619,18 @@ export function resolveArchiveEntry(
     audioUrl: safeHttpsUrl(entry.audio_url),
     sourceName: pick(locale, entry.source_name, entry.source_name_en),
     sourceUrl: safeHttpsUrl(entry.source_url),
-    sources: entry.sources
+    sources: (entry.sources ?? [])
       .map((source) => ({
         name: pick(locale, source.name ?? "", source.name_en),
         url: safeHttpsUrl(source.url),
       }))
       .filter((source) => source.name || source.url),
+    pdfs: resolveItems(locale, entry.pdfs),
+    videos: resolveItems(locale, entry.videos).map((video) => ({
+      ...video,
+      embedUrl: toEmbedUrl(video.url),
+    })),
+    audios: resolveItems(locale, entry.audios),
     photoCount: entry.photos.length,
     photos: entry.photos.flatMap((photo) => {
       const url = safeMediaUrl(photo.image_url);

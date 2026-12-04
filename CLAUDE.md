@@ -76,6 +76,31 @@ proxy.ts                locale detection/redirect + admin auth gate
   one homepage).
 - Cookie writes from Server Components are swallowed on purpose; the proxy is
   what persists sessions, and this client only reads.
+
+### Speed: region and caching (most visitors are in Bangladesh)
+
+- Functions run in **Seoul (`icn1`, `vercel.json`)**, beside the Supabase
+  project (`ap-northeast-2`). From Washington every query crossed the Pacific;
+  a homepage took 2.5–3.5 s before its first byte.
+- **Public reads are cached across visitors**: wrap them in `cachedPublic`
+  (`lib/content/cache.ts`) and read with the cookie-free `createPublicClient()`
+  (`lib/supabase/public.ts`). The cached function must **throw** on a failed
+  read (`throwIf`) so an empty result is never stored; the wrapper returns
+  the fallback for that request only.
+- **Every admin mutation calls `refreshPublicSite(contentTags.…)`**
+  (`lib/actions/shared.ts`) with the tags it changed — `updateTag` plus
+  `revalidatePath("/", "layout")`. A new public reader needs a tag here and in
+  every action that writes its table.
+- Admin editors read **fresh** (`get…Fresh`, `getAll…`), never the cache: a
+  form loaded from a stale cache would write old values back on save.
+- With no cookies read, pages without `searchParams` render statically and
+  are served from Vercel's edge. The homepage stays dynamic (`?about=full`).
+- Cache keys carry the deployment id (`CACHE_GENERATION`): the data cache
+  outlives deploys, and a cached function's key doesn't change when only the
+  code it calls does, so a new field once came back missing and crashed the
+  homepage. Readers of cached rows still use `?? []` for list fields.
+- `getArchiveEntries` caches every published post in one entry; past Next's
+  ~2 MB per-entry limit (around 100 posts) it silently stops caching.
 - **RLS is the real access control.** Tables: `hero_content`, `carousel_images`,
   `site_settings`, `team_members`, `videos`, `archive_entries` /
   `archive_media`, `newsletter_subscribers`, `profiles`, `chatbot_settings`.
@@ -156,6 +181,11 @@ locale: cookie `ADMIN_LOCALE`, default `bn`.
 - A post lists **several original sources** (`archive_entries.sources`, jsonb
   `[{name, name_en, url}]`, migration 0022). The old `source_name` /
   `source_url` columns are still written from the first one.
+- Likewise **several PDFs, videos and audios** (`pdfs` / `videos` / `audios`,
+  jsonb `[{url, label, label_en}]`, migration 0023), edited box by box in
+  `ArchiveListEditors.tsx`. `video_url` / `audio_url` are written from the
+  first item (post kind, cards). Saving deletes an uploaded PDF/audio only
+  when it is in **neither** new list — never by comparing `audio_url`.
 - **Image adjuster** (`ImageCropDialog`): drag to position, zoom (slider,
   wheel, pinch, keys), pick 16:9 / 3:2 / 4:3 / 1:1 / original. It produces a
   new cropped file that uploads like any photo, so cropping is destructive —

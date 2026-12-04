@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 
 import { deleteImageByUrl } from "./media";
 import {
@@ -15,11 +14,13 @@ import {
   optionalText,
   requiredText,
   requireAdmin,
+  refreshPublicSite,
 } from "./shared";
+import { contentTags } from "@/lib/content/cache";
 
 /** Both the Bengali and English homepages need rebuilding after any edit. */
 function revalidateSite() {
-  revalidatePath("/", "layout");
+  refreshPublicSite(contentTags.hero, contentTags.carousel);
 }
 
 // ---------------------------------------------------------------------------

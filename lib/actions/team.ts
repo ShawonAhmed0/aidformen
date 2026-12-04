@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 
 import { deleteImageByUrl } from "./media";
 import {
@@ -13,7 +12,9 @@ import {
   optionalText,
   requiredText,
   requireAdmin,
+  refreshPublicSite,
 } from "./shared";
+import { contentTags } from "@/lib/content/cache";
 
 function fieldsFrom(formData: FormData) {
   return {
@@ -57,7 +58,7 @@ export async function createTeamMember(formData: FormData) {
 
     if (error) return fail(error.message);
 
-    revalidatePath("/", "layout");
+    refreshPublicSite(contentTags.team);
     return ok();
   });
 }
@@ -94,7 +95,7 @@ export async function updateTeamMember(formData: FormData) {
       if (before && before !== after) await deleteImageByUrl(before);
     }
 
-    revalidatePath("/", "layout");
+    refreshPublicSite(contentTags.team);
     return ok();
   });
 }
@@ -119,7 +120,7 @@ export async function deleteTeamMember(formData: FormData) {
     await deleteImageByUrl(row?.signature_url);
     await deleteImageByUrl(row?.profile_pdf_url);
 
-    revalidatePath("/", "layout");
+    refreshPublicSite(contentTags.team);
     return ok();
   });
 }
@@ -144,7 +145,7 @@ export async function reorderTeamMembers(formData: FormData) {
     const firstError = results.find((r) => r.error)?.error;
     if (firstError) return fail(firstError.message);
 
-    revalidatePath("/", "layout");
+    refreshPublicSite(contentTags.team);
     return ok();
   });
 }
