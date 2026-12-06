@@ -38,6 +38,7 @@ import { getDictionary } from "@/lib/i18n/dictionary";
 import {
   archiveEntryHref,
   archiveSectionPath,
+  archiveShortPath,
   isArchiveSlug,
   resolveArchiveEntry,
   subsectionForContentType,
@@ -236,6 +237,7 @@ export default async function NewsDetailPage({ params }: Props) {
                   <ShareActions
                     title={item.heading}
                     locale={lang}
+                    url={archiveShortPath(lang, item.id)}
                     compact
                     className="max-sm:-mx-3.5 max-sm:max-w-none max-sm:justify-between max-sm:border-t max-sm:border-ink-200 max-sm:py-1 sm:-me-3"
                   />

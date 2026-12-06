@@ -6,6 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { cachedPublic, contentTags, throwIf } from "./cache";
 import {
   sectionForContentType,
+  type ArchiveContentType,
+  type ArchiveSection,
   type ArchiveAttachment,
   type ArchiveEntry,
   type ArchivePhoto,
@@ -218,6 +220,39 @@ export const getArchiveEntryBySlug = cachedPublic(
 
     const [entry] = await withRelations([data as EntryRow], supabase, true);
     return entry ?? null;
+  },
+  [contentTags.archive],
+  null
+);
+
+/**
+ * Where a short share link leads: the one published post whose id begins with
+ * the 8-character code. A range on the primary key rather than a scan of the
+ * cached post list, which stops caching once it grows past ~2 MB. Two matches
+ * (vanishingly rare) count as none, so a link never opens the wrong post.
+ */
+export const getArchiveEntryPathByCode = cachedPublic(
+  "getArchiveEntryPathByCode",
+  async (code: string): Promise<{ section: ArchiveSection; slug: string } | null> => {
+    const supabase = createPublicClient();
+
+    const { data, error } = await supabase
+      .from("archive_entries")
+      .select("id, slug, content_type")
+      .eq("is_published", true)
+      .gte("id", `${code}-0000-0000-0000-000000000000`)
+      .lte("id", `${code}-ffff-ffff-ffff-ffffffffffff`)
+      .limit(2);
+
+    throwIf("archive_entry_by_code", error);
+    if (!data || data.length !== 1) return null;
+
+    const row = data[0] as { id: string; slug: string | null; content_type: ArchiveContentType | null };
+    return {
+      // Same derivation as resolveArchiveEntry: the type decides the section.
+      section: sectionForContentType[row.content_type || "event"],
+      slug: row.slug || `archive-${row.id.slice(0, 8)}`,
+    };
   },
   [contentTags.archive],
   null

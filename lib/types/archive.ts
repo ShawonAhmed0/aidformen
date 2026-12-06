@@ -111,6 +111,17 @@ export type ArchiveAttachmentKind = (typeof archiveAttachmentKinds)[number];
 
 export const ARCHIVE_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+/**
+ * A post's short share link, /bn/p/a3eb30ed: the first block of its uuid.
+ * The full address runs to 130 characters, which reads badly once pasted
+ * into WhatsApp or Facebook; the short one redirects to it.
+ */
+export const ARCHIVE_SHORT_CODE_PATTERN = /^[0-9a-f]{8}$/;
+
+export function archiveShortPath(locale: Locale, id: string): string {
+  return `/${locale}/p/${id.slice(0, 8).toLowerCase()}`;
+}
+
 export function isArchiveSlug(value: string): boolean {
   return value.length <= 120 && ARCHIVE_SLUG_PATTERN.test(value);
 }
@@ -258,11 +269,25 @@ export function archiveSlugFromTitle(title: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
-    .replace(/-{2,}/g, "-")
-    .slice(0, 100)
-    .replace(/-+$/g, "");
+    .replace(/-{2,}/g, "-");
 
-  return slug || "news-item";
+  return cutSlug(slug) || "news-item";
+}
+
+/**
+ * Six to eight words is enough to name a post in its address. Cut at a word
+ * boundary so the link never ends mid-word. Only new posts get the shorter
+ * cut: a saved post keeps its stored slug, so links already shared still work.
+ */
+const SLUG_MAX_LENGTH = 50;
+
+function cutSlug(slug: string): string {
+  if (slug.length <= SLUG_MAX_LENGTH) return slug;
+  const head = slug.slice(0, SLUG_MAX_LENGTH + 1);
+  const lastBreak = head.lastIndexOf("-");
+  // One very long "word" (a pasted URL, say) is cut where it stands.
+  const cut = lastBreak >= 20 ? head.slice(0, lastBreak) : slug.slice(0, SLUG_MAX_LENGTH);
+  return cut.replace(/-+$/g, "");
 }
 
 /** Adds the deterministic suffix used when another record already owns a slug. */

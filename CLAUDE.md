@@ -135,6 +135,10 @@ proxy.ts                locale detection/redirect + admin auth gate
   `/news/[slug]` and `/research/[slug]` (one implementation, canonical follows
   the entry's section). Kind, category, year and text filters run client-side.
 
+- **Share buttons give the short link** `/[lang]/p/<first 8 hex of the id>`
+  (`archiveShortPath`), a Route Handler that 307s to the full address — a
+  handler, not a page, so link-preview crawlers get a real redirect. New
+  slugs are cut to ~50 chars at a word; saved posts keep theirs.
 - `resolveArchiveEntry()` in `lib/types/archive.ts` applies the locale on the
   server so the filter component only ever sees display strings.
 - An external video link is framed **only** if `toEmbedUrl` (`lib/embed.ts`)
