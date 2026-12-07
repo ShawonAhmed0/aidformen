@@ -38,7 +38,7 @@ function renamed(file: File, type: string) {
  * Returns a smaller copy of `file`, or `file` itself when it is not a photo
  * the browser can decode, or when re-encoding would not help.
  */
-export async function prepareImageForUpload(file: File): Promise<File> {
+export async function prepareImageForUpload(file: File, maxEdge = MAX_EDGE): Promise<File> {
   if (!DECODABLE.includes(file.type) || typeof createImageBitmap !== "function") {
     return file;
   }
@@ -52,7 +52,7 @@ export async function prepareImageForUpload(file: File): Promise<File> {
     return file;
   }
 
-  const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
   const isJpeg = file.type === "image/jpeg";
 
   // JPEGs are always re-encoded, for the GPS metadata as much as the size.

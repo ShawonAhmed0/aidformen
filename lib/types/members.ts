@@ -1,0 +1,267 @@
+/**
+ * Membership: plans, the fixed lists a profile picks from, and the rules the
+ * pages share. The database (migration 0024) is the authority on prices and
+ * on who may change what; these mirror it for display and early validation.
+ */
+
+export const memberPlans = ["free", "general", "lifetime"] as const;
+export type MemberPlan = (typeof memberPlans)[number];
+
+export const paidPlans = ["general", "lifetime"] as const;
+export type PaidPlan = (typeof paidPlans)[number];
+
+export const planLabels: Record<MemberPlan, { bn: string; en: string }> = {
+  free: { bn: "ফ্রি সদস্য", en: "Free member" },
+  general: { bn: "সাধারণ সদস্য", en: "General member" },
+  lifetime: { bn: "আজীবন / দাতা সদস্য", en: "Lifetime / donor member" },
+};
+
+export const paymentMethods = ["bkash", "nagad", "rocket", "upay", "bank", "other"] as const;
+export type PaymentMethod = (typeof paymentMethods)[number];
+
+export const paymentMethodLabels: Record<PaymentMethod, { bn: string; en: string }> = {
+  bkash: { bn: "বিকাশ", en: "bKash" },
+  nagad: { bn: "নগদ", en: "Nagad" },
+  rocket: { bn: "রকেট", en: "Rocket" },
+  upay: { bn: "উপায়", en: "Upay" },
+  bank: { bn: "ব্যাংক অ্যাপ", en: "Bank app" },
+  other: { bn: "অন্যান্য", en: "Other" },
+};
+
+export const paymentStatuses = ["pending", "approved", "rejected"] as const;
+export type PaymentStatus = (typeof paymentStatuses)[number];
+
+export const bloodGroups = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] as const;
+export type BloodGroup = (typeof bloodGroups)[number];
+
+/** All 64 districts. Ids are stored; the database only checks their shape. */
+export const districts = [
+  // Dhaka
+  { id: "dhaka", bn: "ঢাকা", en: "Dhaka" },
+  { id: "faridpur", bn: "ফরিদপুর", en: "Faridpur" },
+  { id: "gazipur", bn: "গাজীপুর", en: "Gazipur" },
+  { id: "gopalganj", bn: "গোপালগঞ্জ", en: "Gopalganj" },
+  { id: "kishoreganj", bn: "কিশোরগঞ্জ", en: "Kishoreganj" },
+  { id: "madaripur", bn: "মাদারীপুর", en: "Madaripur" },
+  { id: "manikganj", bn: "মানিকগঞ্জ", en: "Manikganj" },
+  { id: "munshiganj", bn: "মুন্সীগঞ্জ", en: "Munshiganj" },
+  { id: "narayanganj", bn: "নারায়ণগঞ্জ", en: "Narayanganj" },
+  { id: "narsingdi", bn: "নরসিংদী", en: "Narsingdi" },
+  { id: "rajbari", bn: "রাজবাড়ী", en: "Rajbari" },
+  { id: "shariatpur", bn: "শরীয়তপুর", en: "Shariatpur" },
+  { id: "tangail", bn: "টাঙ্গাইল", en: "Tangail" },
+  // Chattogram
+  { id: "bandarban", bn: "বান্দরবান", en: "Bandarban" },
+  { id: "brahmanbaria", bn: "ব্রাহ্মণবাড়িয়া", en: "Brahmanbaria" },
+  { id: "chandpur", bn: "চাঁদপুর", en: "Chandpur" },
+  { id: "chattogram", bn: "চট্টগ্রাম", en: "Chattogram" },
+  { id: "cumilla", bn: "কুমিল্লা", en: "Cumilla" },
+  { id: "coxsbazar", bn: "কক্সবাজার", en: "Cox's Bazar" },
+  { id: "feni", bn: "ফেনী", en: "Feni" },
+  { id: "khagrachhari", bn: "খাগড়াছড়ি", en: "Khagrachhari" },
+  { id: "lakshmipur", bn: "লক্ষ্মীপুর", en: "Lakshmipur" },
+  { id: "noakhali", bn: "নোয়াখালী", en: "Noakhali" },
+  { id: "rangamati", bn: "রাঙ্গামাটি", en: "Rangamati" },
+  // Rajshahi
+  { id: "bogura", bn: "বগুড়া", en: "Bogura" },
+  { id: "joypurhat", bn: "জয়পুরহাট", en: "Joypurhat" },
+  { id: "naogaon", bn: "নওগাঁ", en: "Naogaon" },
+  { id: "natore", bn: "নাটোর", en: "Natore" },
+  { id: "chapainawabganj", bn: "চাঁপাইনবাবগঞ্জ", en: "Chapainawabganj" },
+  { id: "pabna", bn: "পাবনা", en: "Pabna" },
+  { id: "rajshahi", bn: "রাজশাহী", en: "Rajshahi" },
+  { id: "sirajganj", bn: "সিরাজগঞ্জ", en: "Sirajganj" },
+  // Khulna
+  { id: "bagerhat", bn: "বাগেরহাট", en: "Bagerhat" },
+  { id: "chuadanga", bn: "চুয়াডাঙ্গা", en: "Chuadanga" },
+  { id: "jashore", bn: "যশোর", en: "Jashore" },
+  { id: "jhenaidah", bn: "ঝিনাইদহ", en: "Jhenaidah" },
+  { id: "khulna", bn: "খুলনা", en: "Khulna" },
+  { id: "kushtia", bn: "কুষ্টিয়া", en: "Kushtia" },
+  { id: "magura", bn: "মাগুরা", en: "Magura" },
+  { id: "meherpur", bn: "মেহেরপুর", en: "Meherpur" },
+  { id: "narail", bn: "নড়াইল", en: "Narail" },
+  { id: "satkhira", bn: "সাতক্ষীরা", en: "Satkhira" },
+  // Barishal
+  { id: "barguna", bn: "বরগুনা", en: "Barguna" },
+  { id: "barishal", bn: "বরিশাল", en: "Barishal" },
+  { id: "bhola", bn: "ভোলা", en: "Bhola" },
+  { id: "jhalokati", bn: "ঝালকাঠি", en: "Jhalokati" },
+  { id: "patuakhali", bn: "পটুয়াখালী", en: "Patuakhali" },
+  { id: "pirojpur", bn: "পিরোজপুর", en: "Pirojpur" },
+  // Sylhet
+  { id: "habiganj", bn: "হবিগঞ্জ", en: "Habiganj" },
+  { id: "moulvibazar", bn: "মৌলভীবাজার", en: "Moulvibazar" },
+  { id: "sunamganj", bn: "সুনামগঞ্জ", en: "Sunamganj" },
+  { id: "sylhet", bn: "সিলেট", en: "Sylhet" },
+  // Rangpur
+  { id: "dinajpur", bn: "দিনাজপুর", en: "Dinajpur" },
+  { id: "gaibandha", bn: "গাইবান্ধা", en: "Gaibandha" },
+  { id: "kurigram", bn: "কুড়িগ্রাম", en: "Kurigram" },
+  { id: "lalmonirhat", bn: "লালমনিরহাট", en: "Lalmonirhat" },
+  { id: "nilphamari", bn: "নীলফামারী", en: "Nilphamari" },
+  { id: "panchagarh", bn: "পঞ্চগড়", en: "Panchagarh" },
+  { id: "rangpur", bn: "রংপুর", en: "Rangpur" },
+  { id: "thakurgaon", bn: "ঠাকুরগাঁও", en: "Thakurgaon" },
+  // Mymensingh
+  { id: "jamalpur", bn: "জামালপুর", en: "Jamalpur" },
+  { id: "mymensingh", bn: "ময়মনসিংহ", en: "Mymensingh" },
+  { id: "netrokona", bn: "নেত্রকোনা", en: "Netrokona" },
+  { id: "sherpur", bn: "শেরপুর", en: "Sherpur" },
+] as const;
+
+export type DistrictId = (typeof districts)[number]["id"];
+
+/**
+ * What a member can say they want to help with. A first list, to be confirmed
+ * with the foundation; ids are stored, so rename labels freely but keep ids.
+ */
+export const memberInterests = [
+  { id: "legal_aid", bn: "আইনি সহায়তা", en: "Legal aid" },
+  { id: "counselling", bn: "মানসিক স্বাস্থ্য ও কাউন্সেলিং", en: "Mental health & counselling" },
+  { id: "family", bn: "পারিবারিক ও সন্তান-সংক্রান্ত বিষয়", en: "Family & child custody" },
+  { id: "research", bn: "গবেষণা ও তথ্য সংগ্রহ", en: "Research & data" },
+  { id: "awareness", bn: "সচেতনতা ক্যাম্পেইন", en: "Awareness campaigns" },
+  { id: "events", bn: "অনুষ্ঠান ও স্বেচ্ছাসেবা", en: "Events & volunteering" },
+  { id: "media", bn: "মিডিয়া ও যোগাযোগ", en: "Media & communication" },
+  { id: "fundraising", bn: "তহবিল সংগ্রহ", en: "Fundraising" },
+] as const;
+
+export type InterestId = (typeof memberInterests)[number]["id"];
+
+export function districtLabel(id: string | null | undefined, locale: "bn" | "en"): string | null {
+  if (!id) return null;
+  return districts.find((d) => d.id === id)?.[locale] ?? id;
+}
+
+export function interestLabel(id: string, locale: "bn" | "en"): string {
+  return memberInterests.find((i) => i.id === id)?.[locale] ?? id;
+}
+
+/** The district list in the reader's alphabetical order. */
+export function sortedDistricts(locale: "bn" | "en") {
+  const collator = new Intl.Collator(locale === "bn" ? "bn" : "en");
+  return [...districts].sort((a, b) => collator.compare(a[locale], b[locale]));
+}
+
+/**
+ * Bangladeshi mobile numbers in the one form the database accepts,
+ * 01XXXXXXXXX. Takes +880…, 880…, spaces, dashes and Bengali digits.
+ */
+export function normalizeBdPhone(input: string): string | null {
+  const ascii = input.replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d)));
+  let digits = ascii.replace(/[^\d]/g, "");
+  if (digits.startsWith("880")) digits = digits.slice(2);
+  return /^01[3-9]\d{8}$/.test(digits) ? digits : null;
+}
+
+export function normalizeNid(input: string): string | null {
+  const digits = input
+    .replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d)))
+    .replace(/[^\d]/g, "");
+  return /^(\d{10}|\d{13}|\d{17})$/.test(digits) ? digits : null;
+}
+
+export type MembershipSettings = {
+  admission_fee: number;
+  monthly_fee: number;
+  yearly_fee: number;
+  qr_image_url: string | null;
+  pay_to_name: string | null;
+  pay_to_number: string | null;
+  instructions: string | null;
+  instructions_en: string | null;
+};
+
+/** Used when the settings row can't be read, so the pages still render. */
+export const defaultMembershipSettings: MembershipSettings = {
+  admission_fee: 100,
+  monthly_fee: 50,
+  yearly_fee: 500,
+  qr_image_url: null,
+  pay_to_name: null,
+  pay_to_number: null,
+  instructions: null,
+  instructions_en: null,
+};
+
+export type MemberRow = {
+  id: string;
+  full_name: string;
+  full_name_en: string | null;
+  phone: string;
+  email: string | null;
+  district: string | null;
+  blood_group: string | null;
+  interests: string[] | null;
+  nid: string | null;
+  address: string | null;
+  photo_url: string | null;
+  plan: MemberPlan;
+  expires_at: string | null;
+  member_no: number | null;
+  member_code: string | null;
+  designation: string | null;
+  designation_en: string | null;
+  joined_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type PaymentRow = {
+  id: string;
+  member_id: string;
+  plan: PaidPlan;
+  months: number | null;
+  admission: boolean;
+  amount: number;
+  method: PaymentMethod;
+  paid_from: string | null;
+  trx_id: string;
+  screenshot_path: string | null;
+  status: PaymentStatus;
+  reject_reason: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+};
+
+/**
+ * Where a membership stands today. Derived, never stored: a general
+ * membership simply lapses when its date passes.
+ */
+export type MemberStanding = "free" | "active" | "expired" | "lifetime";
+
+export function memberStanding(
+  member: Pick<MemberRow, "plan" | "expires_at">,
+  now: number = Date.now()
+): MemberStanding {
+  if (member.plan === "lifetime") return "lifetime";
+  if (member.plan === "general") {
+    return member.expires_at && new Date(member.expires_at).getTime() > now ? "active" : "expired";
+  }
+  return "free";
+}
+
+export const standingLabels: Record<MemberStanding, { bn: string; en: string }> = {
+  free: { bn: "ফ্রি", en: "Free" },
+  active: { bn: "সক্রিয়", en: "Active" },
+  expired: { bn: "মেয়াদ শেষ", en: "Expired" },
+  lifetime: { bn: "আজীবন", en: "Lifetime" },
+};
+
+/**
+ * What a general plan costs, for display. submit_member_payment prices it
+ * again in the database and that figure is the one stored.
+ */
+export function generalPlanAmount(
+  settings: Pick<MembershipSettings, "admission_fee" | "monthly_fee" | "yearly_fee">,
+  months: number,
+  withAdmission: boolean
+) {
+  const dues = months === 12 ? settings.yearly_fee : settings.monthly_fee * months;
+  return dues + (withAdmission ? settings.admission_fee : 0);
+}
+
+/** Paths under each member's own folder, which the storage policies check. */
+export const MEMBER_PHOTO_BUCKET = "member-photos";
+export const MEMBER_PAYMENT_BUCKET = "member-payments";

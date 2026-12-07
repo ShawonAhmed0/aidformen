@@ -50,8 +50,9 @@ export function LoginForm({ locale, t }: { locale: Locale; t: Dictionary }) {
 
         const user = data.user;
         setOpening(true);
-        // Start fetching the dashboard while the role is checked.
+        // Start fetching both destinations while the role is checked.
         router.prefetch("/admin");
+        router.prefetch(`/${locale}/account`);
 
         // Side by side, not one after the other: each is a round trip, and
         // together they were most of the wait after the password was accepted.
@@ -66,12 +67,11 @@ export function LoginForm({ locale, t }: { locale: Locale; t: Dictionary }) {
             supabase.from("profiles").select("role").eq("id", user.id).single(),
         ]);
 
-        // Only staff sign in now that member accounts are gone; anyone else
-        // goes back to the site rather than to a dashboard that doesn't exist.
+        // Staff to the admin, members to their own account page.
         if (profile?.role === "admin") {
             router.push("/admin");
         } else {
-            router.push(`/${locale}`);
+            router.push(`/${locale}/account`);
         }
     };
 
@@ -202,6 +202,15 @@ export function LoginForm({ locale, t }: { locale: Locale; t: Dictionary }) {
                         </Button>
                     </form>
 
+                    <p className="mt-6 text-center text-sm text-ink-600">
+                        {locale === "bn" ? "এখনো সদস্য নন?" : "Not a member yet?"}{" "}
+                        <Link
+                            href={`/${locale}/membership`}
+                            className="font-semibold text-brand-700 hover:underline"
+                        >
+                            {locale === "bn" ? "সদস্য হোন" : "Become a member"}
+                        </Link>
+                    </p>
                 </Card>
             </Container>
         </main>

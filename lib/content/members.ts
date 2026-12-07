@@ -1,0 +1,239 @@
+import "server-only";
+
+import { createPublicClient } from "@/lib/supabase/public";
+import { createClient } from "@/lib/supabase/server";
+import {
+  defaultMembershipSettings,
+  MEMBER_PAYMENT_BUCKET,
+  memberStanding,
+  type MemberRow,
+  type MembershipSettings,
+  type MemberStanding,
+  type PaymentRow,
+} from "@/lib/types/members";
+import { cachedPublic, contentTags, throwIf } from "./cache";
+
+/**
+ * Read side of membership.
+ *
+ * Only the fees and payment instructions are public, and only they are cached
+ * across visitors. Everything about a member is read with the visitor's own
+ * session, so RLS decides: a member sees their own row, an admin sees all.
+ */
+
+const SETTINGS_COLUMNS =
+  "admission_fee, monthly_fee, yearly_fee, qr_image_url, pay_to_name, pay_to_number, instructions, instructions_en";
+
+export const getMembershipSettings = cachedPublic(
+  "getMembershipSettings",
+  async (): Promise<MembershipSettings> => {
+    const { data, error } = await createPublicClient()
+      .from("membership_settings")
+      .select(SETTINGS_COLUMNS)
+      .maybeSingle();
+    throwIf("membership_settings", error);
+    return (data as MembershipSettings | null) ?? defaultMembershipSettings;
+  },
+  [contentTags.membership],
+  defaultMembershipSettings
+);
+
+/** For the admin settings form: never from the cache, or a save could write stale fees back. */
+export async function getMembershipSettingsFresh(): Promise<MembershipSettings> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("membership_settings").select(SETTINGS_COLUMNS).maybeSingle();
+  return (data as MembershipSettings | null) ?? defaultMembershipSettings;
+}
+
+export type MyMembership = {
+  userId: string;
+  email: string | null;
+  member: MemberRow | null;
+  payments: PaymentRow[];
+  /** What the sign-up form stored on the login, to prefill a missing profile. */
+  prefill: { full_name?: string; phone?: string; district?: string; blood_group?: string };
+};
+
+/** The signed-in visitor's own membership, or null when signed out. */
+export async function getMyMembership(): Promise<MyMembership | null> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const [{ data: member }, { data: payments }] = await Promise.all([
+    supabase.from("members").select("*").eq("id", user.id).maybeSingle(),
+    supabase
+      .from("member_payments")
+      .select("*")
+      .eq("member_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(50),
+  ]);
+
+  const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
+  const text = (key: string) => (typeof meta[key] === "string" ? (meta[key] as string) : undefined);
+
+  return {
+    userId: user.id,
+    email: user.email ?? null,
+    member: (member as MemberRow | null) ?? null,
+    payments: (payments as PaymentRow[] | null) ?? [],
+    prefill: {
+      full_name: text("full_name"),
+      phone: text("phone"),
+      district: text("district"),
+      blood_group: text("blood_group"),
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Admin
+// ---------------------------------------------------------------------------
+
+export type MemberListRow = MemberRow & {
+  standing: MemberStanding;
+  pendingPayment: boolean;
+};
+
+export type MemberFilters = {
+  q: string;
+  standing: MemberStanding | "pending" | "";
+  district: string;
+  interest: string;
+  blood: string;
+};
+
+export function parseMemberFilters(params: Record<string, string | string[] | undefined>): MemberFilters {
+  const one = (key: string) => {
+    const value = params[key];
+    return (Array.isArray(value) ? value[0] : value)?.trim() ?? "";
+  };
+  const standing = one("standing");
+  const standings: readonly string[] = ["free", "active", "expired", "lifetime", "pending"];
+  return {
+    q: one("q").slice(0, 100),
+    standing: standings.includes(standing) ? (standing as MemberFilters["standing"]) : "",
+    district: one("district").slice(0, 40),
+    interest: one("interest").slice(0, 40),
+    blood: one("blood").slice(0, 3),
+  };
+}
+
+export function memberQuery(filters: MemberFilters, extra: Record<string, string> = {}) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries({ ...filters, ...extra })) {
+    if (value) params.set(key, value);
+  }
+  return params.toString();
+}
+
+/**
+ * Every member, newest first, with where each stands. Filtered in memory: the
+ * list is hundreds of rows, and one read serves the counts, the table and the
+ * export alike.
+ */
+export async function getAllMembers(): Promise<{ ok: true; members: MemberListRow[] } | { ok: false }> {
+  const supabase = await createClient();
+  const [{ data, error }, { data: pending }] = await Promise.all([
+    supabase.from("members").select("*").order("created_at", { ascending: false }),
+    supabase.from("member_payments").select("member_id").eq("status", "pending"),
+  ]);
+  if (error) {
+    console.warn("[members] list:", error.message);
+    return { ok: false };
+  }
+
+  const waiting = new Set((pending ?? []).map((row) => row.member_id as string));
+  const now = Date.now();
+  return {
+    ok: true,
+    members: ((data as MemberRow[] | null) ?? []).map((member) => ({
+      ...member,
+      standing: memberStanding(member, now),
+      pendingPayment: waiting.has(member.id),
+    })),
+  };
+}
+
+export function filterMembers(members: MemberListRow[], filters: MemberFilters) {
+  const q = filters.q.toLowerCase();
+  const digits = q.replace(/[^\d]/g, "");
+  return members.filter((m) => {
+    if (filters.standing === "pending" ? !m.pendingPayment : filters.standing && m.standing !== filters.standing) {
+      return false;
+    }
+    if (filters.district && m.district !== filters.district) return false;
+    if (filters.interest && !(m.interests ?? []).includes(filters.interest)) return false;
+    if (filters.blood && m.blood_group !== filters.blood) return false;
+    if (q) {
+      const haystack = [m.full_name, m.full_name_en, m.email, m.member_code].filter(Boolean).join(" ").toLowerCase();
+      const phoneHit = digits.length >= 4 && m.phone.includes(digits);
+      if (!haystack.includes(q) && !phoneHit) return false;
+    }
+    return true;
+  });
+}
+
+export type PaymentWithMember = PaymentRow & {
+  member: Pick<MemberRow, "id" | "full_name" | "phone" | "member_code" | "plan" | "expires_at"> | null;
+  screenshotUrl: string | null;
+};
+
+/** One-hour links: the screenshots live in a private bucket. */
+async function withScreenshotLinks<T extends PaymentRow>(rows: T[]): Promise<(T & { screenshotUrl: string | null })[]> {
+  const paths = rows.map((row) => row.screenshot_path).filter((path): path is string => Boolean(path));
+  if (!paths.length) return rows.map((row) => ({ ...row, screenshotUrl: null }));
+
+  const supabase = await createClient();
+  const { data } = await supabase.storage.from(MEMBER_PAYMENT_BUCKET).createSignedUrls(paths, 3600);
+  const links = new Map((data ?? []).map((entry) => [entry.path, entry.signedUrl]));
+  return rows.map((row) => ({
+    ...row,
+    screenshotUrl: (row.screenshot_path && links.get(row.screenshot_path)) || null,
+  }));
+}
+
+export async function getPaymentQueue(
+  status: PaymentRow["status"]
+): Promise<{ ok: true; payments: PaymentWithMember[] } | { ok: false }> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("member_payments")
+    .select("*, member:members(id, full_name, phone, member_code, plan, expires_at)")
+    .eq("status", status)
+    // The queue reads oldest first; the history newest first.
+    .order("created_at", { ascending: status === "pending" })
+    .limit(200);
+  if (error) {
+    console.warn("[members] payments:", error.message);
+    return { ok: false };
+  }
+  return { ok: true, payments: await withScreenshotLinks((data as PaymentWithMember[] | null) ?? []) };
+}
+
+export async function getPendingPaymentCount(): Promise<number> {
+  const supabase = await createClient();
+  const { count } = await supabase
+    .from("member_payments")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "pending");
+  return count ?? 0;
+}
+
+export async function getMemberDetail(
+  id: string
+): Promise<{ member: MemberRow; payments: (PaymentRow & { screenshotUrl: string | null })[] } | null> {
+  const supabase = await createClient();
+  const [{ data: member }, { data: payments }] = await Promise.all([
+    supabase.from("members").select("*").eq("id", id).maybeSingle(),
+    supabase.from("member_payments").select("*").eq("member_id", id).order("created_at", { ascending: false }),
+  ]);
+  if (!member) return null;
+  return {
+    member: member as MemberRow,
+    payments: await withScreenshotLinks((payments as PaymentRow[] | null) ?? []),
+  };
+}

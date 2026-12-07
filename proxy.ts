@@ -42,6 +42,9 @@ export async function proxy(request: NextRequest) {
   // ---------------------------------------------------------------------
   const isAdminPath =
     pathname.startsWith("/admin") || pathname.startsWith("/dashboard");
+  // A member's own pages. They need the session refreshed and persisted here
+  // like the admin does; the rest of the public site stays cookie-free.
+  const accountMatch = pathname.match(/^\/(bn|en)\/account(?:\/|$)/);
   const isVerificationPath =
     pathname === "/verify" || pathname.startsWith("/verify/");
 
@@ -72,7 +75,7 @@ export async function proxy(request: NextRequest) {
     request: { headers: request.headers },
   });
 
-  if (!isAdminPath) return response;
+  if (!isAdminPath && !accountMatch) return response;
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -102,9 +105,18 @@ export async function proxy(request: NextRequest) {
 
   // Login lives under the locale prefix now.
   const loginUrl = new URL(`/${defaultLocale}/login`, request.url);
+  const accountUrl = new URL(`/${defaultLocale}/account`, request.url);
 
-  if (pathname.startsWith("/dashboard") && !user) {
-    return NextResponse.redirect(loginUrl);
+  if (accountMatch) {
+    if (!user) {
+      return NextResponse.redirect(new URL(`/${accountMatch[1]}/login`, request.url));
+    }
+    return response;
+  }
+
+  // The old member dashboard's address; members now have their account page.
+  if (pathname.startsWith("/dashboard")) {
+    return NextResponse.redirect(user ? accountUrl : loginUrl);
   }
 
   if (pathname.startsWith("/admin")) {
@@ -117,7 +129,7 @@ export async function proxy(request: NextRequest) {
       .single();
 
     if (!profile || profile.role !== "admin") {
-      return NextResponse.redirect(new URL("/dashboard", request.url));
+      return NextResponse.redirect(accountUrl);
     }
   }
 

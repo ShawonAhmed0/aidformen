@@ -19,6 +19,7 @@ export const contentTags = {
   chatbot: "chatbot-settings",
   media: "media-library",
   youtube: "youtube-uploads",
+  membership: "membership-settings",
 } as const;
 
 export type ContentTag = (typeof contentTags)[keyof typeof contentTags];

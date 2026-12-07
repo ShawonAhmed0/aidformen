@@ -4,8 +4,8 @@
 
 Bilingual (Bengali / English) site for a Bangladeshi non-profit: public pages, a
 Media Center and Research & Case Studies section, an admin CMS, and a grounded
-chatbot. There is no public sign-up; login exists for staff only. Bengali is the source
-language; English is a translation layer that falls back to Bengali.
+chatbot, plus a membership system: anyone can register as a member (email +
+password) and pay dues by Bangla QR. Bengali is the source language; English is a translation layer that falls back to Bengali.
 
 ## Stack
 
@@ -43,7 +43,7 @@ app/
   fonts.ts              next/font — Inter (Latin) + Kalpurush/Noto Serif Bengali
 components/
   ui/                   shared primitives — Button, Container, Card, Badge, Field…
-  admin/  archive/  chat/ feature components
+  admin/  archive/  chat/  members/ feature components
   forms/                Login, Register, Contact
 lib/
   actions/              "use server" mutations
@@ -60,8 +60,10 @@ proxy.ts                locale detection/redirect + admin auth gate
 - `proxy.ts` redirects un-prefixed public paths to a detected locale (cookie →
   `Accept-Language` → `bn`) and stores the choice in `NEXT_LOCALE`. `/admin` and
   `/dashboard` are exempt and carry no prefix.
-- Auth runs in the proxy for admin paths **only**, so public pages don't pay for
-  a Supabase round trip per request.
+- Auth runs in the proxy for admin paths and `/(bn|en)/account` **only**, so
+  public pages don't pay for a Supabase round trip per request. A signed-out
+  visitor to `/account` goes to `/[lang]/login`; a non-admin on `/admin` goes
+  to `/bn/account`.
 - Bilingual DB columns render through `pick(locale, bn, en)` — an empty English
   column means "not translated" and falls back to Bengali.
 - The **wordmark** uses `pickBrand()` instead, which falls back to a per-locale
@@ -103,7 +105,9 @@ proxy.ts                locale detection/redirect + admin auth gate
   ~2 MB per-entry limit (around 100 posts) it silently stops caching.
 - **RLS is the real access control.** Tables: `hero_content`, `carousel_images`,
   `site_settings`, `team_members`, `videos`, `archive_entries` /
-  `archive_media`, `newsletter_subscribers`, `profiles`, `chatbot_settings`.
+  `archive_media`, `newsletter_subscribers`, `profiles`, `chatbot_settings`,
+  `membership_settings`. `members` and `member_payments` are the exception:
+  a member reads only their own rows, admins read all (see Membership).
   Public read, admin write. `archive_media` is the
   exception to "public read published rows": it has no `is_published` of its own
   and tests its parent entry's instead.
@@ -215,6 +219,37 @@ their tags and attributes. It shares `ANTHROPIC_API_KEY` with the chatbot.
   default: on save it batch-translates the visible fields whose English is
   blank. A failed translation warns and saves anyway — the site falls back to
   Bengali, so translation must never block publishing.
+
+## Membership (migration 0024)
+
+Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
+(donor; an admin decides). Public pages `/[lang]/membership`, `/[lang]/join`,
+`/[lang]/account`; admin `/admin/members` (list, CSV/xlsx export),
+`/admin/members/payments` (check Bangla QR payments), `/admin/members/settings`
+(fees, QR image, pay-to details).
+
+- `members` is one row per `auth.users` id. Members may write **only** profile
+  columns (column-level grants). `plan`, `expires_at`, `member_no`,
+  `member_code` and `designation` change only through the SECURITY DEFINER
+  functions `approve_member_payment`, `reject_member_payment` and
+  `admin_update_member` (admin-checked), so a member can't promote themself.
+- `member_payments` has no insert grant: members submit through
+  `submit_member_payment`, which prices the payment itself (admission is
+  added until a first approved payment or a member code) and allows one
+  pending payment per member. The client's amount is display only.
+- Member IDs look like `AFM-2026-00001` (`member_no_seq`, Dhaka year),
+  assigned on the first approval or an admin's plan change.
+- Status (`free` / `active` / `expired` / `lifetime`) is **derived** by
+  `memberStanding()` from `plan` + `expires_at`, never stored.
+- Buckets: `member-photos` (public) and `member-payments` (private, signed
+  links for admins). Uploads go browser-direct into `<uid>/…`
+  (`lib/supabase/member-upload.ts`); the storage policies check the folder.
+- Member-facing action errors are bilingual (the form sends `locale`); admin
+  ones stay Bengali. Copy lives in `lib/i18n/membership.ts`.
+- Exports leave out NID and address on purpose.
+- The interests list in `lib/types/members.ts` is a placeholder until the
+  client confirms it. ID cards, comments, growth charts and renewal
+  reminders are not built yet.
 
 ## Server actions
 

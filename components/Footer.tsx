@@ -51,6 +51,7 @@ export default function Footer({
         { label: t.nav.about, href: `/${locale}/about` },
         { label: t.nav.team, href: `/${locale}/team` },
         { label: t.nav.contact, href: `/${locale}/contact` },
+        { label: t.nav.membership, href: `/${locale}/membership` },
     ];
 
     const mediaLinks = [

@@ -17,7 +17,10 @@ import {
     ChevronLeft,
     ChevronRight,
     Building2,
+    IdCard,
     Inbox,
+    SlidersHorizontal,
+    Wallet,
     PanelsTopLeft,
     X,
     type LucideIcon,
@@ -34,6 +37,7 @@ const copy = {
         collapse: 'ছোট করুন',
         groups: {
             overview: 'সারসংক্ষেপ',
+            members: 'সদস্যপদ',
             content: 'কনটেন্ট',
             configuration: 'কনফিগারেশন',
         },
@@ -41,6 +45,9 @@ const copy = {
             dashboard: 'ড্যাশবোর্ড',
             cases: 'সমস্যার তালিকা',
             reports: 'রিপোর্ট',
+            members: 'সদস্য তালিকা',
+            payments: 'পেমেন্ট যাচাই',
+            membershipSettings: 'ফি ও QR',
             hero: 'হিরো ও ক্যারোসেল',
             team: 'আমাদের দল',
             archive: 'মিডিয়া সেন্টার',
@@ -61,6 +68,7 @@ const copy = {
         collapse: 'Collapse',
         groups: {
             overview: 'Overview',
+            members: 'Membership',
             content: 'Content',
             configuration: 'Configuration',
         },
@@ -68,6 +76,9 @@ const copy = {
             dashboard: 'Dashboard',
             cases: 'Problem feed',
             reports: 'Reports',
+            members: 'Members',
+            payments: 'Payment checks',
+            membershipSettings: 'Fees & QR',
             hero: 'Hero & Carousel',
             team: 'Our Team',
             archive: 'Media Center',
@@ -101,6 +112,14 @@ const navGroups: NavGroup[] = [
             { id: 'dashboard', href: '/admin', icon: LayoutDashboard },
             { id: 'cases', href: '/admin/cases', icon: Inbox },
             { id: 'reports', href: '/admin/reports', icon: BarChart3 },
+        ],
+    },
+    {
+        id: 'members',
+        items: [
+            { id: 'members', href: '/admin/members', icon: IdCard },
+            { id: 'payments', href: '/admin/members/payments', icon: Wallet },
+            { id: 'membershipSettings', href: '/admin/members/settings', icon: SlidersHorizontal },
         ],
     },
     {
@@ -152,6 +171,15 @@ export function AdminSidebar({
 }: AdminSidebarProps) {
     const pathname = usePathname()
     const t = copy[useAdminLocale()]
+    // The longest matching address wins, so /admin/members/payments lights
+    // up "Payment checks" and not "Members" as well.
+    const activeHref = [...navGroups.flatMap((group) => group.items), accessItem]
+        .filter((item) =>
+            item.href === '/admin'
+                ? pathname === '/admin'
+                : pathname === item.href || pathname.startsWith(`${item.href}/`)
+        )
+        .sort((a, b) => b.href.length - a.href.length)[0]?.href
 
     return (
         <aside
@@ -214,10 +242,7 @@ export function AdminSidebar({
                                     : []),
                             ].map((item) => {
                                 const title = t.items[item.id]
-                                const isActive =
-                                    item.href === '/admin'
-                                        ? pathname === '/admin'
-                                        : pathname.startsWith(item.href)
+                                const isActive = item.href === activeHref
 
                                 return (
                                     <Link

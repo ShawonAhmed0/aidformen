@@ -58,6 +58,9 @@ export default function Navbar({ locale, t, settings }: NavbarProps) {
         { name: t.nav.research, href: `/${locale}/research` },
         { name: t.nav.contact, href: `/${locale}/contact` },
         { name: t.nav.team, href: `/${locale}/team` },
+        // Phone menu only: on a laptop the bar has no room for a seventh link
+        // (the wordmark truncated to nothing at 1280px). The footer carries it.
+        { name: t.nav.membership, href: `/${locale}/membership`, phoneOnly: true },
     ];
 
     // A section stays highlighted on its own detail pages; home only on itself.
@@ -110,7 +113,7 @@ export default function Navbar({ locale, t, settings }: NavbarProps) {
 
                     <nav aria-label={t.nav.menu} className="hidden shrink-0 lg:block">
                         <ul className="flex items-center gap-1 xl:gap-0.5 2xl:gap-1">
-                            {navLinks.map((link) => {
+                            {navLinks.filter((link) => !link.phoneOnly).map((link) => {
                                 const isActive = isCurrent(link.href);
 
                                 return (
