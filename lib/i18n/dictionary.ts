@@ -22,6 +22,8 @@ const bn = {
     about: "আমাদের পথচলা",
     mediaCenter: "মিডিয়া সেন্টার",
     research: "গবেষণা ও কেস স্টাডি",
+    // The desktop bar's label. Bengali fits in full; English is shortened.
+    researchShort: "গবেষণা ও কেস স্টাডি",
     contact: "যোগাযোগ",
     team: "আমাদের দল",
     membership: "সদস্যপদ",
@@ -310,6 +312,7 @@ const en = {
     about: "Our Journey",
     mediaCenter: "Media Center",
     research: "Research & Case Studies",
+    researchShort: "Research",
     contact: "Contact",
     team: "Our Team",
     membership: "Membership",

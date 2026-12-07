@@ -55,12 +55,12 @@ export default function Navbar({ locale, t, settings }: NavbarProps) {
         { name: t.nav.home, href: `/${locale}` },
         { name: t.nav.about, href: `/${locale}/about` },
         { name: t.nav.mediaCenter, href: `/${locale}/news` },
-        { name: t.nav.research, href: `/${locale}/research` },
+        // The bar's English label is shortened: with the full one, a seventh
+        // link squeezed the wordmark to nothing at 1280px. The menu keeps it.
+        { name: t.nav.research, short: t.nav.researchShort, href: `/${locale}/research` },
         { name: t.nav.contact, href: `/${locale}/contact` },
         { name: t.nav.team, href: `/${locale}/team` },
-        // Phone menu only: on a laptop the bar has no room for a seventh link
-        // (the wordmark truncated to nothing at 1280px). The footer carries it.
-        { name: t.nav.membership, href: `/${locale}/membership`, phoneOnly: true },
+        { name: t.nav.membership, href: `/${locale}/membership` },
     ];
 
     // A section stays highlighted on its own detail pages; home only on itself.
@@ -113,7 +113,7 @@ export default function Navbar({ locale, t, settings }: NavbarProps) {
 
                     <nav aria-label={t.nav.menu} className="hidden shrink-0 lg:block">
                         <ul className="flex items-center gap-1 xl:gap-0.5 2xl:gap-1">
-                            {navLinks.filter((link) => !link.phoneOnly).map((link) => {
+                            {navLinks.map((link) => {
                                 const isActive = isCurrent(link.href);
 
                                 return (
@@ -128,7 +128,7 @@ export default function Navbar({ locale, t, settings }: NavbarProps) {
                                                     : "text-ink-600 hover:bg-ink-100 hover:text-brand-800"
                                             )}
                                         >
-                                            {link.name}
+                                            {link.short ?? link.name}
                                             {isActive && (
                                                 <span
                                                     aria-hidden="true"

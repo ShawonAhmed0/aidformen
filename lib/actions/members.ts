@@ -154,7 +154,7 @@ export async function submitMemberPayment(form: FormData): Promise<ActionResult>
     const screenshot = ((form.get("screenshot_path") as string | null) ?? "").trim();
 
     if (plan === "general" && (months < 1 || months > 12)) {
-      return fail(say(lang, "কত মাসের চাঁদা দিচ্ছেন তা বেছে নিন।", "Choose how many months you are paying for."));
+      return fail(say(lang, "কত মাসের ফি দিচ্ছেন তা বেছে নিন।", "Choose how many months you are paying for."));
     }
     if (plan === "lifetime" && amount < 1) {
       return fail(say(lang, "অনুদানের পরিমাণ লিখুন।", "Enter the amount you donated."));
@@ -283,8 +283,8 @@ export async function updateMembershipSettings(form: FormData): Promise<ActionRe
       .from("membership_settings")
       .update({
         admission_fee: fee("admission_fee", "ভর্তি ফি", 0),
-        monthly_fee: fee("monthly_fee", "মাসিক চাঁদা", 1),
-        yearly_fee: fee("yearly_fee", "বার্ষিক চাঁদা", 1),
+        monthly_fee: fee("monthly_fee", "মাসিক ফি", 1),
+        yearly_fee: fee("yearly_fee", "বার্ষিক ফি", 1),
         qr_image_url: urlField(form, "qr_image_url", "QR ছবি"),
         pay_to_name: optionalText(form, "pay_to_name", 120, "অ্যাকাউন্টের নাম"),
         pay_to_number: optionalText(form, "pay_to_number", 60, "অ্যাকাউন্ট নম্বর"),
