@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Lock, UserRound } from "lucide-react";
+import { ArrowLeft, BellRing, Lock, MessageCircle, Phone, UserRound } from "lucide-react";
 
 import { MemberAdminEditor } from "@/components/admin/MemberAdminEditor";
+import { ReissueCardButton } from "@/components/admin/ReissueCardButton";
 import { PaymentCard } from "@/components/admin/PaymentCard";
 import { Badge } from "@/components/ui/badge";
-import { getMemberDetail } from "@/lib/content/members";
+import { buttonVariants } from "@/components/ui/button";
+import { getMemberDetail, needsRenewal } from "@/lib/content/members";
+import { SITE_ORIGIN } from "@/lib/site";
 import { getAdminLocale } from "@/lib/i18n/admin-server";
 import {
   districtLabel,
@@ -36,6 +39,12 @@ const copy = {
     address: "ঠিকানা",
     payments: "পেমেন্ট",
     noPayments: "কোনো পেমেন্ট নেই।",
+    renewalSoon: (d: string) => `মেয়াদ শেষ হবে ${d}। নবায়নের কথা মনে করিয়ে দিন।`,
+    renewalLapsed: (d: string) => `মেয়াদ শেষ হয়েছে ${d}। নবায়নের জন্য যোগাযোগ করুন।`,
+    call: "ফোন করুন",
+    whatsapp: "WhatsApp-এ মনে করান",
+    cardTitle: "সদস্য পরিচয়পত্র",
+    cardHint: "সদস্য নিজের অ্যাকাউন্ট থেকে কার্ড ডাউনলোড করেন। কার্ড হারালে নতুন QR দিন, পুরোনোটি বাতিল হবে।",
   },
   en: {
     back: "Members",
@@ -57,6 +66,12 @@ const copy = {
     address: "Address",
     payments: "Payments",
     noPayments: "No payments.",
+    renewalSoon: (d: string) => `Membership ends on ${d}. Remind them to renew.`,
+    renewalLapsed: (d: string) => `Membership ended on ${d}. Get in touch about renewing.`,
+    call: "Call",
+    whatsapp: "Remind on WhatsApp",
+    cardTitle: "Membership ID card",
+    cardHint: "Members download their card from their own account. If one is lost, issue a new QR and the old card stops verifying.",
   },
 };
 
@@ -75,6 +90,14 @@ export default async function AdminMemberPage({ params }: { params: Promise<{ id
     new Intl.DateTimeFormat(locale === "bn" ? "bn-BD" : "en-GB", { dateStyle: "long", timeZone: "Asia/Dhaka" }).format(
       new Date(iso)
     );
+
+  const renewal = member.expires_at && needsRenewal(member) ? member.expires_at : null;
+  // Bengali regardless of the admin's language: it goes to the member.
+  const reminder = renewal
+    ? encodeURIComponent(
+        `আসসালামু আলাইকুম ${member.full_name}, এইড ফর মেন ফাউন্ডেশনে আপনার সদস্যপদের মেয়াদ ${new Intl.DateTimeFormat("bn-BD", { dateStyle: "long", timeZone: "Asia/Dhaka" }).format(new Date(renewal))} ${standing === "expired" ? "শেষ হয়েছে" : "শেষ হচ্ছে"}। নবায়ন করতে: ${SITE_ORIGIN}/bn/account`
+      )
+    : "";
 
   const row = (label: string, value: React.ReactNode) => (
     <div className="grid grid-cols-[8rem_minmax(0,1fr)] gap-3 py-2 text-sm">
@@ -120,6 +143,30 @@ export default async function AdminMemberPage({ params }: { params: Promise<{ id
         </div>
       </div>
 
+      {renewal && (
+        <section className="flex flex-wrap items-center gap-3 rounded-xl border border-warning-line bg-warning-soft p-4">
+          <BellRing className="size-5 shrink-0 text-warning" aria-hidden="true" />
+          <p className="min-w-0 flex-1 text-sm font-medium text-ink-900">
+            {standing === "expired" ? t.renewalLapsed(date(renewal)) : t.renewalSoon(date(renewal))}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <a href={`tel:${member.phone}`} className={buttonVariants({ variant: "outline" })}>
+              <Phone aria-hidden="true" />
+              {t.call}
+            </a>
+            <a
+              href={`https://wa.me/88${member.phone}?text=${reminder}`}
+              target="_blank"
+              rel="noreferrer"
+              className={buttonVariants({ variant: "outline" })}
+            >
+              <MessageCircle aria-hidden="true" />
+              {t.whatsapp}
+            </a>
+          </div>
+        </section>
+      )}
+
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-xl border border-ink-200 bg-surface p-5 shadow-xs">
           <h2 className="text-base font-semibold text-ink-900">{t.card}</h2>
@@ -148,6 +195,16 @@ export default async function AdminMemberPage({ params }: { params: Promise<{ id
       <section className="rounded-xl border border-ink-200 bg-surface p-5 shadow-xs">
         <MemberAdminEditor member={member} />
       </section>
+
+      {member.member_code && (
+        <section className="space-y-3 rounded-xl border border-ink-200 bg-surface p-5 shadow-xs">
+          <div>
+            <h2 className="text-base font-semibold text-ink-900">{t.cardTitle}</h2>
+            <p className="mt-1 text-sm text-ink-500">{t.cardHint}</p>
+          </div>
+          <ReissueCardButton memberId={member.id} />
+        </section>
+      )}
 
       <section className="space-y-4">
         <h2 className="text-lg text-ink-900">{t.payments}</h2>

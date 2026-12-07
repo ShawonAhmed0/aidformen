@@ -67,6 +67,14 @@ export function LoginForm({ locale, t }: { locale: Locale; t: Dictionary }) {
             supabase.from("profiles").select("role").eq("id", user.id).single(),
         ]);
 
+        // Back to the post a member left to log in and comment. Only a path
+        // on this site's public pages, so the parameter can't redirect away.
+        const next = new URLSearchParams(window.location.search).get("next");
+        if (next && /^\/(bn|en)\/(news|research)\/[^/\\?#]+$/.test(next)) {
+            router.push(next);
+            return;
+        }
+
         // Staff to the admin, members to their own account page.
         if (profile?.role === "admin") {
             router.push("/admin");

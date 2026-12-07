@@ -19,7 +19,7 @@ function niceCeil(n: number) {
   return step * power;
 }
 
-type Point = {
+export type Point = {
   label: string;
   /** One- or two-letter form for narrow charts, where 12 short names collide. */
   narrow?: string;
@@ -178,11 +178,14 @@ export function GrowthLine({
   format,
   unit,
   tableLabel,
+  dots = true,
 }: {
   points: Point[];
   format: (n: number) => string;
   unit: (n: number) => string;
   tableLabel: string;
+  /** A marker on every point; off for dense daily series, where they merge into a smear. */
+  dots?: boolean;
 }) {
   const n = points.length;
   const drawn = points
@@ -220,7 +223,7 @@ export function GrowthLine({
             />
           </svg>
         )}
-        {drawn.map((p) => (
+        {(dots ? drawn : last ? [last] : []).map((p) => (
           <span
             key={p.name}
             aria-hidden="true"

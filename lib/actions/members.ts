@@ -231,6 +231,16 @@ export async function rejectMemberPayment(paymentId: string, reason: string): Pr
   return error ? adminError(error) : ok();
 }
 
+/** A lost card: a new QR code, so the old card stops verifying. */
+export async function reissueMemberCard(memberId: string): Promise<ActionResult> {
+  const auth = await requireAdmin();
+  if (!auth.ok) return fail(auth.error);
+  if (!UUID.test(memberId)) return fail("সদস্য পাওয়া যায়নি।");
+
+  const { error } = await auth.supabase.rpc("admin_reissue_member_card", { p_member: memberId });
+  return error ? adminError(error) : ok();
+}
+
 /** Designation, and plan/expiry for a payment taken outside the site. */
 export async function adminUpdateMember(form: FormData): Promise<ActionResult> {
   return guarded(async () => {

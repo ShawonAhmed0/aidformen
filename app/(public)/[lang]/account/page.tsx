@@ -1,18 +1,22 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { BadgeCheck, Clock, IdCard, UserRound } from "lucide-react";
+import { BadgeCheck, BellRing, ChevronRight, Clock, IdCard, UserRound } from "lucide-react";
 
 import { MemberProfileForm } from "@/components/members/MemberProfileForm";
 import { PaymentForm } from "@/components/members/PaymentForm";
 import { SignOutButton } from "@/components/members/SignOutButton";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Container } from "@/components/ui/container";
 import { getMembershipSettings, getMyMembership } from "@/lib/content/members";
 import { isLocale } from "@/lib/i18n/config";
 import { formatDhakaDate, formatTaka, membershipCopy } from "@/lib/i18n/membership";
 import {
+  hasIdCard,
+  isExpiringSoon,
   memberStanding,
   paymentMethodLabels,
   planLabels,
@@ -120,6 +124,39 @@ export default async function AccountPage({
           </div>
         </Card>
 
+        {!pending && member.expires_at && (isExpiringSoon(member) || standing === "expired") && (
+          <div role="status" className="flex gap-3 rounded-xl border border-warning-line bg-warning-soft p-5">
+            <BellRing className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold text-ink-900">
+                {standing === "expired"
+                  ? t.reminder.expiredTitle(formatDhakaDate(member.expires_at, lang))
+                  : t.reminder.soonTitle(formatDhakaDate(member.expires_at, lang))}
+              </p>
+              <p className="mt-1 text-sm text-ink-700">
+                {standing === "expired" ? t.reminder.expiredBody : t.reminder.soonBody}
+              </p>
+              <a href="#renew" className={buttonVariants({ size: "md", className: "mt-3" })}>
+                {t.reminder.renew}
+              </a>
+            </div>
+          </div>
+        )}
+
+        {hasIdCard(member) && (
+          <Link
+            href={`/${lang}/account/card`}
+            className="flex min-h-11 items-center gap-4 rounded-xl border border-ink-200 bg-surface p-5 transition-ui hover:border-brand-300"
+          >
+            <IdCard className="size-8 shrink-0 text-brand-700" aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold text-ink-900">{t.card.open}</span>
+              <span className="block text-sm text-ink-600">{t.card.openHint}</span>
+            </span>
+            <ChevronRight className="size-5 shrink-0 text-ink-400" aria-hidden="true" />
+          </Link>
+        )}
+
         {pending ? (
           <Card padded="lg" tone="sunken" className="border-warning-line">
             <h2 className="flex items-center gap-2 text-lg text-ink-900">
@@ -132,7 +169,7 @@ export default async function AccountPage({
           </Card>
         ) : (
           payable.length > 0 && (
-            <Card padded="lg">
+            <Card padded="lg" id="renew" className="scroll-mt-24">
               <h2 className="flex items-center gap-2 text-xl text-ink-900">
                 <IdCard className="size-5 text-brand-700" aria-hidden="true" />
                 {payTitle}

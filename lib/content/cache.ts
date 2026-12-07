@@ -20,6 +20,7 @@ export const contentTags = {
   media: "media-library",
   youtube: "youtube-uploads",
   membership: "membership-settings",
+  comments: "archive-comments",
 } as const;
 
 export type ContentTag = (typeof contentTags)[keyof typeof contentTags];

@@ -23,6 +23,7 @@ import {
 
 import { HomeAboutAudioPlayer } from "@/components/HomeAboutAudioPlayer";
 import { ShareActions } from "@/components/ShareActions";
+import { ArchiveComments } from "@/components/archive/ArchiveComments";
 import { ImageLightbox } from "@/components/archive/ImageLightbox";
 import { EditorialContent } from "@/components/content/EditorialContent";
 import { Badge } from "@/components/ui/badge";
@@ -636,6 +637,8 @@ export default async function NewsDetailPage({ params }: Props) {
                   </ul>
                 </section>
               )}
+
+              <ArchiveComments entryId={item.id} locale={lang} />
             </div>
             </div>
 

@@ -204,9 +204,33 @@ export type MemberRow = {
   designation: string | null;
   designation_en: string | null;
   joined_at: string | null;
+  /** Printed in the ID card's QR; resolves through verify_member_card(). */
+  verify_token: string;
   created_at: string;
   updated_at: string;
 };
+
+/** What verify_member_card() returns: the card's printed fields, nothing private. */
+export type VerifiedCard = Pick<
+  MemberRow,
+  | "member_code"
+  | "full_name"
+  | "full_name_en"
+  | "photo_url"
+  | "designation"
+  | "designation_en"
+  | "district"
+  | "blood_group"
+  | "plan"
+  | "expires_at"
+>;
+
+export const VERIFY_TOKEN_PATTERN = /^[0-9a-f]{16}$/;
+
+/** Short, so the card's QR stays sparse and scans from a worn print. */
+export function memberVerifyPath(locale: "bn" | "en", token: string) {
+  return `/${locale}/v/${token}`;
+}
 
 export type PaymentRow = {
   id: string;
@@ -240,6 +264,25 @@ export function memberStanding(
     return member.expires_at && new Date(member.expires_at).getTime() > now ? "active" : "expired";
   }
   return "free";
+}
+
+/** Reminders start this many days before a general membership ends. */
+export const RENEWAL_WINDOW_DAYS = 30;
+
+/** A general membership that ends within the renewal window. */
+export function isExpiringSoon(
+  member: Pick<MemberRow, "plan" | "expires_at">,
+  now: number = Date.now()
+) {
+  if (member.plan !== "general" || !member.expires_at) return false;
+  const left = new Date(member.expires_at).getTime() - now;
+  return left > 0 && left <= RENEWAL_WINDOW_DAYS * 86_400_000;
+}
+
+/** A card is issued to members who have an ID and are in good standing. */
+export function hasIdCard(member: Pick<MemberRow, "plan" | "expires_at" | "member_code">) {
+  const standing = memberStanding(member);
+  return Boolean(member.member_code) && (standing === "active" || standing === "lifetime");
 }
 
 export const standingLabels: Record<MemberStanding, { bn: string; en: string }> = {

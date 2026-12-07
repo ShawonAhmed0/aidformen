@@ -107,8 +107,9 @@ proxy.ts                locale detection/redirect + admin auth gate
   `site_settings`, `team_members`, `videos`, `archive_entries` /
   `archive_media`, `newsletter_subscribers`, `profiles`, `chatbot_settings`,
   `membership_settings`. `members` and `member_payments` are the exception:
-  a member reads only their own rows, admins read all (see Membership).
-  Public read, admin write. `archive_media` is the
+  a member reads only their own rows, admins read all (see Membership);
+  `archive_comments` likewise, with the public reading approved ones only
+  through an RPC. Otherwise public read, admin write. `archive_media` is the
   exception to "public read published rows": it has no `is_published` of its own
   and tests its parent entry's instead.
 - **Schema changes ship as a new numbered `.sql` file** in
@@ -248,8 +249,41 @@ Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
   ones stay Bengali. Copy lives in `lib/i18n/membership.ts`.
 - Exports leave out NID and address on purpose.
 - The interests list in `lib/types/members.ts` is a placeholder until the
-  client confirms it. ID cards, comments, growth charts and renewal
-  reminders are not built yet.
+  client confirms it.
+
+### Tier 2: cards, comments, growth, renewals (migration 0025)
+
+- **ID card** (`/[lang]/account/card`, only when `hasIdCard`): drawn on a
+  canvas in the browser (`lib/members/id-card.ts`), 1012×638 px = CR80 at
+  300 dpi, because the browser shapes Bengali and server PDF libraries
+  don't. It waits on `document.fonts.load`, reads colours from hidden token
+  swatches, loads the photo `crossOrigin="anonymous"` (or the canvas taints)
+  and offers PDF (pdf-lib, two card-size pages), PNG and print. The design is
+  ours until the client sends a template.
+- **The card's QR opens `/[lang]/v/<verify_token>`**, never the member ID:
+  IDs are sequential, so a lookup by ID would publish a scrapeable member
+  list. `verify_token` is 16 hex, in no grant; `verify_member_card()` returns
+  only the printed fields. "Reissue card" (admin member page) issues a new
+  token so a lost card stops verifying. QR uses `qrcode`; the origin is
+  `SITE_ORIGIN` (`lib/site.ts`) in production, the current origin in dev.
+- **Comments** (`archive_comments`): active general and lifetime members
+  only, hidden until approved at `/admin/comments`. Members submit through
+  `submit_archive_comment()` (max five pending each) and may withdraw only
+  pending ones; the public reads `approved_archive_comments()` through the
+  cached `getApprovedComments`. Only the admin actions call
+  `refreshPublicSite(contentTags.comments)` — a member must never be able to
+  trigger a site-wide refresh. A delete by hand (a member or auth user in
+  the dashboard) skips that refresh; the comment shows until the entry's
+  10-minute expiry. The post page stays shared, so
+  `CommentComposer` works out who is signed in in the browser.
+- Our own SQLSTATEs are **P0010–P0012**. Avoid P0002–P0004: P0004 is
+  `assert_failure`, which `when others` can't catch.
+- **Growth** (`/admin/members/growth`): `member_growth()` aggregates by Dhaka
+  day in the database (the API's 1000-row cap would undercount);
+  `buildGrowthSeries` (`lib/members/growth.ts`) buckets by day or month.
+- **Renewals**: `isExpiringSoon` (30 days, member banner on `/account`) and
+  `needsRenewal` (also lapsed within 60 days; admin `?standing=renewal`, with
+  Call / WhatsApp links on the member page). No email — that needs SMTP.
 
 ## Server actions
 

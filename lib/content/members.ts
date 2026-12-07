@@ -4,6 +4,9 @@ import { createPublicClient } from "@/lib/supabase/public";
 import { createClient } from "@/lib/supabase/server";
 import {
   defaultMembershipSettings,
+  isExpiringSoon,
+  VERIFY_TOKEN_PATTERN,
+  type VerifiedCard,
   MEMBER_PAYMENT_BUCKET,
   memberStanding,
   type MemberRow,
@@ -11,6 +14,7 @@ import {
   type MemberStanding,
   type PaymentRow,
 } from "@/lib/types/members";
+import type { GrowthRow } from "@/lib/members/growth";
 import { cachedPublic, contentTags, throwIf } from "./cache";
 
 /**
@@ -100,7 +104,8 @@ export type MemberListRow = MemberRow & {
 
 export type MemberFilters = {
   q: string;
-  standing: MemberStanding | "pending" | "";
+  /** "renewal": ending within the renewal window, or lapsed in the last 60 days. */
+  standing: MemberStanding | "pending" | "renewal" | "";
   district: string;
   interest: string;
   blood: string;
@@ -112,7 +117,7 @@ export function parseMemberFilters(params: Record<string, string | string[] | un
     return (Array.isArray(value) ? value[0] : value)?.trim() ?? "";
   };
   const standing = one("standing");
-  const standings: readonly string[] = ["free", "active", "expired", "lifetime", "pending"];
+  const standings: readonly string[] = ["free", "active", "expired", "lifetime", "pending", "renewal"];
   return {
     q: one("q").slice(0, 100),
     standing: standings.includes(standing) ? (standing as MemberFilters["standing"]) : "",
@@ -137,20 +142,30 @@ export function memberQuery(filters: MemberFilters, extra: Record<string, string
  */
 export async function getAllMembers(): Promise<{ ok: true; members: MemberListRow[] } | { ok: false }> {
   const supabase = await createClient();
-  const [{ data, error }, { data: pending }] = await Promise.all([
-    supabase.from("members").select("*").order("created_at", { ascending: false }),
-    supabase.from("member_payments").select("member_id").eq("status", "pending"),
-  ]);
-  if (error) {
-    console.warn("[members] list:", error.message);
-    return { ok: false };
+  // The API returns at most 1000 rows per request; past that a single read
+  // would silently drop the oldest members from the list and the export.
+  const rows: MemberRow[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from("members")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(from, from + PAGE - 1);
+    if (error) {
+      console.warn("[members] list:", error.message);
+      return { ok: false };
+    }
+    rows.push(...((data as MemberRow[] | null) ?? []));
+    if (!data || data.length < PAGE) break;
   }
+  const { data: pending } = await supabase.from("member_payments").select("member_id").eq("status", "pending");
 
   const waiting = new Set((pending ?? []).map((row) => row.member_id as string));
   const now = Date.now();
   return {
     ok: true,
-    members: ((data as MemberRow[] | null) ?? []).map((member) => ({
+    members: rows.map((member) => ({
       ...member,
       standing: memberStanding(member, now),
       pendingPayment: waiting.has(member.id),
@@ -158,11 +173,26 @@ export async function getAllMembers(): Promise<{ ok: true; members: MemberListRo
   };
 }
 
+const PAGE = 1000;
+const LAPSED_FOLLOW_UP_DAYS = 60;
+
+/** Due for a renewal reminder: ending soon, or lapsed recently enough to call. */
+export function needsRenewal(member: Pick<MemberRow, "plan" | "expires_at">, now: number = Date.now()) {
+  if (member.plan !== "general" || !member.expires_at) return false;
+  const ends = new Date(member.expires_at).getTime();
+  return isExpiringSoon(member, now) || (ends <= now && now - ends <= LAPSED_FOLLOW_UP_DAYS * 86_400_000);
+}
+
 export function filterMembers(members: MemberListRow[], filters: MemberFilters) {
   const q = filters.q.toLowerCase();
   const digits = q.replace(/[^\d]/g, "");
+  const now = Date.now();
   return members.filter((m) => {
-    if (filters.standing === "pending" ? !m.pendingPayment : filters.standing && m.standing !== filters.standing) {
+    if (filters.standing === "pending") {
+      if (!m.pendingPayment) return false;
+    } else if (filters.standing === "renewal") {
+      if (!needsRenewal(m, now)) return false;
+    } else if (filters.standing && m.standing !== filters.standing) {
       return false;
     }
     if (filters.district && m.district !== filters.district) return false;
@@ -236,4 +266,30 @@ export async function getMemberDetail(
     member: member as MemberRow,
     payments: await withScreenshotLinks((payments as PaymentRow[] | null) ?? []),
   };
+}
+
+/**
+ * The public card behind an ID card's QR. Uncached on purpose: a scan must
+ * say "expired" the day the membership lapses, and a reissued card's old QR
+ * must stop working at once.
+ */
+export async function getVerifiedCard(token: string): Promise<VerifiedCard | null> {
+  if (!VERIFY_TOKEN_PATTERN.test(token)) return null;
+  const { data, error } = await createPublicClient().rpc("verify_member_card", { p_token: token });
+  if (error) {
+    console.warn("[members] verify:", error.message);
+    return null;
+  }
+  return ((data as VerifiedCard[] | null) ?? [])[0] ?? null;
+}
+
+/** Daily activity for the growth charts; aggregated in the database (admin only). */
+export async function getMemberGrowth(): Promise<{ ok: true; rows: GrowthRow[] } | { ok: false }> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("member_growth");
+  if (error) {
+    console.warn("[members] growth:", error.message);
+    return { ok: false };
+  }
+  return { ok: true, rows: (data as GrowthRow[] | null) ?? [] };
 }

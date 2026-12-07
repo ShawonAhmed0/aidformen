@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Download, FileSpreadsheet, Search, UserRound, Wallet } from "lucide-react";
+import { BellRing, Download, FileSpreadsheet, Search, UserRound, Wallet } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import {
   filterMembers,
   getAllMembers,
   memberQuery,
+  needsRenewal,
   parseMemberFilters,
   type MemberListRow,
 } from "@/lib/content/members";
@@ -32,6 +33,9 @@ const copy = {
     standing: "সদস্যপদ",
     anyStanding: "সব",
     pendingOption: "পেমেন্ট যাচাই বাকি",
+    renewalOption: "নবায়ন বাকি",
+    renewals: "নবায়নের জন্য যোগাযোগ করুন (৩০ দিনে শেষ হবে বা সম্প্রতি শেষ হয়েছে)",
+    endsOn: (d: string) => `মেয়াদ ${d}`,
     district: "জেলা",
     anyDistrict: "সব জেলা",
     interest: "আগ্রহ",
@@ -61,6 +65,9 @@ const copy = {
     standing: "Membership",
     anyStanding: "All",
     pendingOption: "Payment to check",
+    renewalOption: "Renewal due",
+    renewals: "Due a renewal call (ending within 30 days or recently lapsed)",
+    endsOn: (d: string) => `Ends ${d}`,
     district: "District",
     anyDistrict: "All districts",
     interest: "Interest",
@@ -122,6 +129,7 @@ export default async function AdminMembersPage({
   const rows = filterMembers(all, filters);
   const count = (fn: (m: MemberListRow) => boolean) => all.filter(fn).length;
   const pendingCount = count((m) => m.pendingPayment);
+  const renewalCount = count((m) => needsRenewal(m));
   const query = memberQuery(filters);
   const stats: { label: string; value: number; href: string; tone?: string }[] = [
     { label: t.total, value: all.length, href: "/admin/members" },
@@ -146,6 +154,16 @@ export default async function AdminMembersPage({
         >
           <Wallet className="size-5" aria-hidden="true" />
           {t.pending}: {number(pendingCount)}
+        </Link>
+      )}
+
+      {renewalCount > 0 && filters.standing !== "renewal" && (
+        <Link
+          href={`/admin/members?${memberQuery({ ...filters, standing: "renewal" })}`}
+          className="flex items-center gap-3 rounded-xl border border-ink-200 bg-surface px-4 py-3 text-sm font-medium text-ink-800 transition-ui hover:border-brand-300"
+        >
+          <BellRing className="size-5 text-warning" aria-hidden="true" />
+          {t.renewals}: {number(renewalCount)}
         </Link>
       )}
 
@@ -184,6 +202,7 @@ export default async function AdminMembersPage({
               </option>
             ))}
             <option value="pending">{t.pendingOption}</option>
+            <option value="renewal">{t.renewalOption}</option>
           </select>
         </label>
         <label className="text-sm font-medium text-ink-700">
@@ -282,6 +301,11 @@ export default async function AdminMembersPage({
                     <Badge tone="warning" size="sm">
                       {t.pendingOption}
                     </Badge>
+                  )}
+                  {m.expires_at && needsRenewal(m) && (
+                    <span className="text-2xs tabular-nums text-ink-500">
+                      {t.endsOn(date.format(new Date(m.expires_at)))}
+                    </span>
                   )}
                 </span>
                 <span className="col-start-2 text-xs text-ink-500 sm:hidden">
