@@ -1,6 +1,7 @@
 import { revalidatePath, updateTag } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { isStaffRole, type StaffRole } from "@/lib/auth/staff";
 import { type ContentTag } from "@/lib/content/cache";
 import { createClient } from "@/lib/supabase/server";
 
@@ -51,6 +52,34 @@ export async function requireAdmin(): Promise<
   if (profile?.role !== "admin") return { ok: false, error: "আপনার অনুমতি নেই।" };
 
   return { ok: true, supabase };
+}
+
+/**
+ * Gate for the post editor's actions (Media Center / Research posts, their
+ * uploads and AI translation): admins and editors. Everything else stays
+ * requireAdmin. The database repeats this with can_post().
+ */
+export async function requireStaff(): Promise<
+  { ok: true; supabase: SupabaseClient; role: StaffRole } | { ok: false; error: string }
+> {
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { ok: false, error: "আপনি লগইন করা নেই।" };
+
+  const { data: profile, error } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .single();
+
+  if (error) return { ok: false, error: "প্রোফাইল যাচাই করা যায়নি।" };
+  if (!isStaffRole(profile?.role)) return { ok: false, error: "আপনার অনুমতি নেই।" };
+
+  return { ok: true, supabase, role: profile.role };
 }
 
 /**

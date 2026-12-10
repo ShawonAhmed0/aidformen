@@ -2,7 +2,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 
-import { fail, guarded, ok, requireAdmin, type ActionResult } from "./shared";
+import { fail, guarded, ok, requireStaff, type ActionResult } from "./shared";
 
 /**
  * Bengali → English for the admin's bilingual fields.
@@ -40,7 +40,7 @@ export async function translateToEnglish(
   fields: Record<string, string>
 ): Promise<ActionResult<Record<string, string>>> {
   return guarded(async () => {
-    const auth = await requireAdmin();
+    const auth = await requireStaff();
     if (!auth.ok) return fail(auth.error);
 
     if (!fields || typeof fields !== "object" || Array.isArray(fields)) {

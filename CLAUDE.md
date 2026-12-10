@@ -62,8 +62,9 @@ proxy.ts                locale detection/redirect + admin auth gate
   `/dashboard` are exempt and carry no prefix.
 - Auth runs in the proxy for admin paths and `/(bn|en)/account` **only**, so
   public pages don't pay for a Supabase round trip per request. A signed-out
-  visitor to `/account` goes to `/[lang]/login`; a non-admin on `/admin` goes
-  to `/bn/account`.
+  visitor to `/account` goes to `/[lang]/login`; a non-staff account on
+  `/admin` goes to `/bn/account`, an editor outside the post pages to
+  `/admin/archive` (see Staff roles).
 - Bilingual DB columns render through `pick(locale, bn, en)` — an empty English
   column means "not translated" and falls back to Bengali.
 - The **wordmark** uses `pickBrand()` instead, which falls back to a per-locale
@@ -113,8 +114,9 @@ proxy.ts                locale detection/redirect + admin auth gate
   exception to "public read published rows": it has no `is_published` of its own
   and tests its parent entry's instead.
 - **Schema changes ship as a new numbered `.sql` file** in
-  `supabase/migrations/`. App code has only the anon key, so DDL never runs
-  from the app. Apply one by pasting it into the SQL editor, or — with the
+  `supabase/migrations/`. App code has the anon key, plus the service key
+  for one job only (creating staff sign-ins, see Staff roles), so DDL never
+  runs from the app. Apply one by pasting it into the SQL editor, or — with the
   user's go-ahead, when the Supabase CLI is logged in — with
   `npx supabase db query --remote=<project ref> --file supabase/migrations/<file>.sql --yes`.
   **Never `supabase db push`**: the remote migration history is empty (all
@@ -285,6 +287,36 @@ Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
   `needsRenewal` (also lapsed within 60 days; admin `?standing=renewal`, with
   Call / WhatsApp links on the member page). No email — that needs SMTP.
 
+## Staff roles (migration 0026)
+
+| Role | Stored as | Can |
+|---|---|---|
+| Superadmin | `role = 'admin'` + `can_manage_admins` | Everything, plus `/admin/access`: create admin/editor accounts, change or remove their role |
+| Admin | `role = 'admin'` | The whole admin panel |
+| Editor | `role = 'editor'` | Media Center and Research posts only: write, publish, edit any post, upload their files, AI translation |
+
+- `is_admin()` still means `role = 'admin'`, so every older policy keeps
+  editors out. `can_post()` (admin or editor) opens `archive_entries` /
+  `_media` / `_attachments` and the `media` bucket's `archive/`, `audio/`
+  and own-upload `documents/` folders. **`can_post()` must stay executable by
+  `anon`**: the public read policies call it, and without the grant every
+  signed-out read of posts fails.
+- Editors are kept to the post pages by a **default-deny allow-list** in the
+  proxy (`editorMayOpen`, `lib/auth/staff.ts`); the sidebar only mirrors it.
+  Post actions, translation and media deletes use `requireStaff()`; all
+  other actions stay `requireAdmin()`.
+- **Creating an account** needs `SUPABASE_SERVICE_ROLE_KEY` (server only,
+  `lib/supabase/admin.ts`). It only calls `auth.admin.createUser` (and
+  `deleteUser` if the next step fails). The role is then set by
+  `admin_set_staff_role()` with the superadmin's own session, so the
+  database checks it and writes `admin_access_audit`. The temporary password
+  travels in FormData: the dev server logs plain arguments of server actions.
+- New accounts carry `user_metadata.must_change_password`; the proxy holds
+  them on `/admin/password` until they choose their own password.
+- Superadmins are added and removed only in the database. Nobody can change
+  their own role (P0013). The 0011 functions (`promote_admin_by_email` …)
+  are unused now but kept.
+
 ## Server actions
 
 Every mutation lives in `lib/actions/`, is gated, and returns one shape:
@@ -293,7 +325,8 @@ Every mutation lives in `lib/actions/`, is gated, and returns one shape:
 type ActionResult<T> = { ok: true; data?: T } | { ok: false; error: string }
 ```
 
-- Gate with `requireAdmin()` (or `requireAdminManager()`) from
+- Gate with `requireAdmin()` (or `requireStaff()` for posts,
+  `requireAdminManager()` for staff access) from
   `lib/actions/shared.ts` — defence in depth on top of RLS, and it turns an
   opaque RLS rejection into a message the user can act on.
 - Wrap the body in `guarded()` so a `FieldError` becomes `{ ok: false }` instead

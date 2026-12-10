@@ -15,6 +15,7 @@ import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { isStaffRole } from "@/lib/auth/staff";
 
 export function LoginForm({ locale, t }: { locale: Locale; t: Dictionary }) {
     const supabase = createClient();
@@ -76,7 +77,7 @@ export function LoginForm({ locale, t }: { locale: Locale; t: Dictionary }) {
         }
 
         // Staff to the admin, members to their own account page.
-        if (profile?.role === "admin") {
+        if (isStaffRole(profile?.role)) {
             router.push("/admin");
         } else {
             router.push(`/${locale}/account`);

@@ -3,117 +3,178 @@
 import { revalidatePath } from "next/cache";
 
 import {
+  isAdminUserId,
   normalizeAdminEmail,
-  runAdminPromotion,
   validateAdminEmail,
 } from "@/lib/auth/admin-access.mjs";
+import { MUST_CHANGE_PASSWORD, STAFF_PASSWORD_MIN } from "@/lib/auth/staff";
 import { requireAdminManager } from "@/lib/actions/shared";
+import { createServiceClient } from "@/lib/supabase/admin";
 
-export type AdminAccessActionResult =
-  | { ok: true; status: "promoted" | "already_admin" }
-  | {
-      ok: false;
-      code: "unauthorized" | "required" | "invalid" | "not_found" | "failed";
-    };
+/**
+ * Superadmin only. Each action returns a code, not text, so a message on
+ * screen follows the admin language switch. Database details stay in the
+ * server log.
+ */
+export type StaffAccessError =
+  | "unauthorized"
+  | "required"
+  | "invalid"
+  | "name"
+  | "password"
+  | "role"
+  | "exists"
+  | "not_found"
+  | "self"
+  | "superadmin"
+  | "no_service_key"
+  | "failed";
 
-export type AdminCandidateActionResult =
-  | {
-      ok: true;
-      candidate: {
-        email: string;
-        userId: string;
-        fullName: string | null;
-        avatarUrl: string | null;
-        alreadyAdmin: boolean;
-      };
+type Result<T = undefined> = { ok: true; data?: T } | { ok: false; code: StaffAccessError };
+
+export type StaffCandidate = {
+  userId: string;
+  email: string;
+  fullName: string | null;
+  avatarUrl: string | null;
+  role: "member" | "admin" | "editor";
+  isSuperadmin: boolean;
+};
+
+const grantable = new Set(["admin", "editor"]);
+const settable = new Set(["admin", "editor", "member"]);
+
+/**
+ * A new admin or editor sign-in with a temporary password. The service key
+ * only creates the sign-in; the role is set by admin_set_staff_role() with the
+ * superadmin's session, so the database checks it. The temporary password
+ * arrives in FormData, never as an argument the dev server would log.
+ */
+export async function createStaffAccount(formData: FormData): Promise<Result> {
+  const auth = await requireAdminManager();
+  if (!auth.ok) return { ok: false, code: "unauthorized" };
+
+  const name = String(formData.get("full_name") ?? "").trim();
+  if (name.length < 2 || name.length > 120) return { ok: false, code: "name" };
+
+  const rawEmail = formData.get("email");
+  const emailProblem = validateAdminEmail(rawEmail);
+  if (emailProblem) return { ok: false, code: emailProblem };
+  const email = normalizeAdminEmail(rawEmail);
+
+  const password = formData.get("password");
+  // 72: bcrypt ignores anything past it.
+  if (typeof password !== "string" || password.length < STAFF_PASSWORD_MIN || password.length > 72) {
+    return { ok: false, code: "password" };
+  }
+
+  const role = formData.get("role");
+  if (typeof role !== "string" || !grantable.has(role)) return { ok: false, code: "role" };
+
+  const service = createServiceClient();
+  if (!service) return { ok: false, code: "no_service_key" };
+
+  const { data: created, error: createError } = await service.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+    user_metadata: { full_name: name, [MUST_CHANGE_PASSWORD]: true },
+  });
+
+  if (createError || !created.user) {
+    if (createError?.code === "email_exists" || createError?.status === 422) {
+      return { ok: false, code: "exists" };
     }
-  | {
-      ok: false;
-      code: "unauthorized" | "required" | "invalid" | "not_found" | "failed";
-    };
+    console.error("[staff-access] create user failed", createError?.code ?? createError?.status);
+    return { ok: false, code: "failed" };
+  }
 
-export async function reviewAdminCandidate(
-  formData: FormData,
-): Promise<AdminCandidateActionResult> {
+  const { data: outcome, error: roleError } = await auth.supabase.rpc("admin_set_staff_role", {
+    p_user: created.user.id,
+    p_role: role,
+  });
+
+  if (roleError || outcome !== "updated") {
+    // A sign-in without its role would be an account nobody meant to exist.
+    console.error("[staff-access] role step failed", roleError?.code ?? outcome);
+    await service.auth.admin.deleteUser(created.user.id);
+    return { ok: false, code: "failed" };
+  }
+
+  revalidatePath("/admin/access");
+  return { ok: true };
+}
+
+/** Find an existing account (a member, say) by email before giving it a role. */
+export async function reviewStaffCandidate(formData: FormData): Promise<Result<StaffCandidate>> {
   const auth = await requireAdminManager();
   if (!auth.ok) return { ok: false, code: "unauthorized" };
 
   const rawEmail = formData.get("email");
-  const validation = validateAdminEmail(rawEmail);
-  if (validation) return { ok: false, code: validation };
-
+  const emailProblem = validateAdminEmail(rawEmail);
+  if (emailProblem) return { ok: false, code: emailProblem };
   const email = normalizeAdminEmail(rawEmail);
+
   const { data, error } = await auth.supabase
-    .rpc("lookup_admin_candidate", { target_email: email })
+    .rpc("lookup_staff_candidate", { target_email: email })
     .single();
-
   if (error || !data) {
-    console.error("[admin-access] candidate lookup failed", error?.code);
+    console.error("[staff-access] lookup failed", error?.code);
     return { ok: false, code: "failed" };
   }
 
-  const candidateRow = data as {
-    outcome?: unknown;
-    user_id?: unknown;
-    full_name?: unknown;
-    avatar_url?: unknown;
+  const row = data as {
+    outcome: string;
+    user_id: string | null;
+    full_name: string | null;
+    avatar_url: string | null;
+    role: string | null;
+    is_superadmin: boolean | null;
   };
-  const outcome = candidateRow.outcome;
-  if (outcome === "not_found") return { ok: false, code: "not_found" };
-  if (outcome === "invalid") return { ok: false, code: "invalid" };
-  if (outcome !== "found" && outcome !== "already_admin") {
-    return { ok: false, code: "failed" };
-  }
-  if (typeof candidateRow.user_id !== "string") {
-    return { ok: false, code: "failed" };
-  }
+  if (row.outcome === "not_found") return { ok: false, code: "not_found" };
+  if (row.outcome !== "found" || !row.user_id) return { ok: false, code: "failed" };
 
+  const role = row.role === "admin" || row.role === "editor" ? row.role : "member";
   return {
     ok: true,
-    candidate: {
+    data: {
+      userId: row.user_id,
       email,
-      userId: candidateRow.user_id,
-      fullName:
-        typeof candidateRow.full_name === "string" ? candidateRow.full_name : null,
-      avatarUrl:
-        typeof candidateRow.avatar_url === "string" ? candidateRow.avatar_url : null,
-      alreadyAdmin: outcome === "already_admin",
+      fullName: row.full_name,
+      avatarUrl: row.avatar_url,
+      role,
+      isSuperadmin: row.is_superadmin === true,
     },
   };
 }
 
-export async function grantAdminAccess(
-  formData: FormData,
-): Promise<AdminAccessActionResult> {
+/** Make someone an admin or editor, switch between the two, or take access away ("member"). */
+export async function setStaffRole(formData: FormData): Promise<Result> {
   const auth = await requireAdminManager();
-  const email = formData.get("email");
-  const userId = formData.get("userId");
+  if (!auth.ok) return { ok: false, code: "unauthorized" };
 
-  const result = await runAdminPromotion({ email, userId }, {
-    authorized: auth.ok,
-    promote: async (normalizedEmail: string, reviewedUserId: string) => {
-      if (!auth.ok) return "failed";
+  const userId = formData.get("user_id");
+  if (!isAdminUserId(userId)) return { ok: false, code: "not_found" };
+  if (userId === auth.userId) return { ok: false, code: "self" };
 
-      const { data, error } = await auth.supabase.rpc("promote_admin_by_email", {
-        target_user_id: reviewedUserId,
-        target_email: normalizedEmail,
-      });
+  const role = formData.get("role");
+  if (typeof role !== "string" || !settable.has(role)) return { ok: false, code: "role" };
 
-      if (error) {
-        // Keep private database details server-side. The UI receives only a
-        // stable code it can explain without leaking account information.
-        console.error("[admin-access] promotion failed", error.code);
-        return "failed";
-      }
-
-      return data;
-    },
+  const { data, error } = await auth.supabase.rpc("admin_set_staff_role", {
+    p_user: userId,
+    p_role: role,
   });
 
-  if (result.ok && result.status === "promoted") {
-    revalidatePath("/admin/access");
-    revalidatePath("/admin/users");
+  if (error) {
+    if (error.code === "P0013") return { ok: false, code: "self" };
+    // The caller already passed the superadmin check, so a refusal here is
+    // the target being a superadmin.
+    if (error.code === "42501") return { ok: false, code: "superadmin" };
+    console.error("[staff-access] set role failed", error.code);
+    return { ok: false, code: "failed" };
   }
+  if (data === "not_found") return { ok: false, code: "not_found" };
 
-  return result as AdminAccessActionResult;
+  revalidatePath("/admin/access");
+  return { ok: true };
 }

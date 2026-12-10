@@ -1,6 +1,6 @@
 "use server";
 
-import { fail, guarded, ok, requireAdmin } from "./shared";
+import { fail, guarded, ok, requireStaff } from "./shared";
 
 const BUCKET = "media";
 // Uploads go browser-direct to Storage (lib/supabase/upload.ts): a Server
@@ -30,7 +30,7 @@ export async function deleteImageByUrl(url: string | null | undefined) {
   return guarded(async () => {
     if (!url) return ok();
 
-    const auth = await requireAdmin();
+    const auth = await requireStaff();
     if (!auth.ok) return fail(auth.error);
 
     const path = pathFromUrl(url);
@@ -66,7 +66,7 @@ export async function deleteMediaByUrls(urls: (string | null | undefined)[]) {
 
     if (paths.length === 0) return ok();
 
-    const auth = await requireAdmin();
+    const auth = await requireStaff();
     if (!auth.ok) return fail(auth.error);
 
     const { error } = await auth.supabase.storage.from(BUCKET).remove(paths);

@@ -27,6 +27,7 @@ import {
     MessageSquare,
     TrendingUp,
 } from 'lucide-react'
+import type { StaffRole } from '@/lib/auth/staff'
 import { cn } from '@/lib/utils'
 import { useAdminLocale } from './AdminLocale'
 
@@ -61,7 +62,7 @@ const copy = {
             newsletter: 'নিউজলেটার',
             settings: 'সাইট সেটিংস',
             chatbot: 'চ্যাটবট',
-            access: 'অ্যাডমিন অ্যাক্সেস',
+            access: 'স্টাফ ও অ্যাক্সেস',
         },
     },
     en: {
@@ -94,7 +95,7 @@ const copy = {
             newsletter: 'Newsletter',
             settings: 'Site Settings',
             chatbot: 'Chatbot',
-            access: 'Admin access',
+            access: 'Staff & access',
         },
     },
 }
@@ -153,12 +154,17 @@ const navGroups: NavGroup[] = [
 
 const accessItem: NavItem = { id: 'access', href: '/admin/access', icon: ShieldCheck }
 
+// What an editor sees. The proxy is what actually keeps them out of the rest
+// (editorMayOpen); this only stops the menu offering pages that would bounce.
+const editorItems = new Set<NavItem['id']>(['archive', 'research'])
+
 type AdminSidebarProps = {
     orgName: string
     collapsed: boolean
     onToggleCollapse: () => void
     mobileOpen: boolean
     onCloseMobile: () => void
+    role: StaffRole
     canManageAdmins: boolean
 }
 
@@ -175,13 +181,20 @@ export function AdminSidebar({
     onToggleCollapse,
     mobileOpen,
     onCloseMobile,
+    role,
     canManageAdmins,
 }: AdminSidebarProps) {
     const pathname = usePathname()
     const t = copy[useAdminLocale()]
     // The longest matching address wins, so /admin/members/payments lights
     // up "Payment checks" and not "Members" as well.
-    const activeHref = [...navGroups.flatMap((group) => group.items), accessItem]
+    const groups =
+        role === 'editor'
+            ? navGroups
+                  .map((group) => ({ ...group, items: group.items.filter((item) => editorItems.has(item.id)) }))
+                  .filter((group) => group.items.length > 0)
+            : navGroups
+    const activeHref = [...groups.flatMap((group) => group.items), accessItem]
         .filter((item) =>
             item.href === '/admin'
                 ? pathname === '/admin'
@@ -231,7 +244,7 @@ export function AdminSidebar({
 
             {/* Navigation */}
             <nav aria-label={t.navLabel} className="flex-1 overflow-y-auto px-3 py-5">
-                {navGroups.map((group) => (
+                {groups.map((group) => (
                     <div key={group.id} className="mb-5 last:mb-0">
                         <p
                             className={cn(

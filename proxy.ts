@@ -1,6 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
+import {
+  EDITOR_HOME,
+  MUST_CHANGE_PASSWORD,
+  STAFF_PASSWORD_PATH,
+  editorMayOpen,
+  isStaffRole,
+} from "@/lib/auth/staff";
 import { defaultLocale, isLocale, locales } from "@/lib/i18n/config";
 
 const LOCALE_COOKIE = "NEXT_LOCALE";
@@ -128,8 +135,17 @@ export async function proxy(request: NextRequest) {
       .eq("id", user.id)
       .single();
 
-    if (!profile || profile.role !== "admin") {
+    if (!profile || !isStaffRole(profile.role)) {
       return NextResponse.redirect(accountUrl);
+    }
+
+    // An account a superadmin created still has the password they typed.
+    if (user.user_metadata?.[MUST_CHANGE_PASSWORD] === true && pathname !== STAFF_PASSWORD_PATH) {
+      return NextResponse.redirect(new URL(STAFF_PASSWORD_PATH, request.url));
+    }
+
+    if (profile.role === "editor" && !editorMayOpen(pathname)) {
+      return NextResponse.redirect(new URL(EDITOR_HOME, request.url));
     }
   }
 

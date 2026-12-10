@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 
+import type { StaffRole } from "@/lib/auth/staff";
 import type { AdminLocale } from "@/lib/i18n/admin";
 import { AdminLocaleProvider } from "./AdminLocale";
 import { AdminSidebar } from "./AdminSidebar";
@@ -17,6 +18,7 @@ type AdminShellProps = {
     };
     /** Organisation name from site_settings, shown as the sidebar brand. */
     orgName: string;
+    role: StaffRole;
     canManageAdmins: boolean;
     /** Interface language, read from the cookie on the server. */
     locale: AdminLocale;
@@ -34,6 +36,7 @@ type AdminShellProps = {
 export function AdminShell({
     user,
     orgName,
+    role,
     canManageAdmins,
     locale,
     children,
@@ -84,6 +87,7 @@ export function AdminShell({
                 onToggleCollapse={() => setCollapsed((v) => !v)}
                 mobileOpen={mobileOpen}
                 onCloseMobile={() => setMobileOpen(false)}
+                role={role}
                 canManageAdmins={canManageAdmins}
             />
 
@@ -101,6 +105,7 @@ export function AdminShell({
             <div className="flex min-h-dvh flex-col transition-[padding] duration-250 ease-standard lg:pl-(--admin-sidebar-w) print:pl-0!">
                 <AdminHeader
                     user={user}
+                    role={role}
                     canManageAdmins={canManageAdmins}
                     onOpenMobile={() => setMobileOpen(true)}
                 />

@@ -32,7 +32,7 @@ import {
   ok,
   optionalText,
   requiredText,
-  requireAdmin,
+  requireStaff,
   FieldError,
   refreshPublicSite,
 } from "./shared";
@@ -516,7 +516,7 @@ async function nextSortOrder(supabase: SupabaseClient) {
 
 export async function createArchiveEntry(formData: FormData) {
   return guarded(async () => {
-    const auth = await requireAdmin();
+    const auth = await requireStaff();
     if (!auth.ok) return fail(auth.error);
 
     const fields = fieldsFrom(formData);
@@ -575,7 +575,7 @@ export async function createArchiveEntry(formData: FormData) {
 
 export async function updateArchiveEntry(formData: FormData) {
   return guarded(async () => {
-    const auth = await requireAdmin();
+    const auth = await requireStaff();
     if (!auth.ok) return fail(auth.error);
 
     const id = requiredText(formData, "id", "আইডি", 64);
@@ -678,7 +678,7 @@ export async function updateArchiveEntry(formData: FormData) {
 
 export async function deleteArchiveEntry(formData: FormData) {
   return guarded(async () => {
-    const auth = await requireAdmin();
+    const auth = await requireStaff();
     if (!auth.ok) return fail(auth.error);
 
     const id = requiredText(formData, "id", "আইডি", 64);
@@ -725,7 +725,7 @@ export async function deleteArchiveEntry(formData: FormData) {
 /** Quick publish/unpublish from the list without opening the editor. */
 export async function toggleArchivePublished(formData: FormData) {
   return guarded(async () => {
-    const auth = await requireAdmin();
+    const auth = await requireStaff();
     if (!auth.ok) return fail(auth.error);
 
     const id = requiredText(formData, "id", "আইডি", 64);

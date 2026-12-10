@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { AdminShell } from '@/components/admin/AdminShell'
 import { getSiteSettings } from '@/lib/content/queries'
 import { getAdminLocale } from '@/lib/i18n/admin-server'
+import { isStaffRole } from '@/lib/auth/staff'
 
 export default async function AdminLayout({
     children,
@@ -27,7 +28,7 @@ export default async function AdminLayout({
         getAdminLocale(),
     ])
 
-    if (!profile || profile.role !== 'admin') redirect('/')
+    if (!profile || !isStaffRole(profile.role)) redirect('/')
 
     return (
         <AdminShell
@@ -37,6 +38,7 @@ export default async function AdminLayout({
                 avatar_url: profile.avatar_url,
             }}
             orgName={settings?.organisation_name?.trim() || 'এইড ফর মেন'}
+            role={profile.role}
             canManageAdmins={profile.can_manage_admins === true}
             locale={locale}
         >

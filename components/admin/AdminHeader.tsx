@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { LogOut, Settings, ShieldCheck, ChevronDown, Menu } from 'lucide-react'
+import { LogOut, Settings, ShieldCheck, ChevronDown, Menu, KeyRound } from 'lucide-react'
 import { createBrowserClient } from '@supabase/ssr'
 
 import {
@@ -14,6 +14,7 @@ import {
     DropdownMenuGroup,
 } from '@/components/ui/dropdown-menu'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { STAFF_PASSWORD_PATH, type StaffRole } from '@/lib/auth/staff'
 import { AdminLocaleToggle, useAdminLocale } from './AdminLocale'
 
 const copy = {
@@ -22,8 +23,9 @@ const copy = {
         welcome: (name: string) => `স্বাগতম, ${name}`,
         org: 'এইড ফর মেন ফাউন্ডেশন',
         admin: 'অ্যাডমিন',
-        administrator: 'অ্যাডমিনিস্ট্রেটর',
-        access: 'অ্যাডমিন অ্যাক্সেস',
+        roles: { superadmin: 'সুপার অ্যাডমিন', admin: 'অ্যাডমিনিস্ট্রেটর', editor: 'এডিটর' },
+        access: 'স্টাফ ও অ্যাক্সেস',
+        password: 'পাসওয়ার্ড বদলান',
         settings: 'সেটিংস',
         logout: 'লগআউট',
     },
@@ -32,8 +34,9 @@ const copy = {
         welcome: (name: string) => `Welcome back, ${name}`,
         org: 'Aid For Men Foundation',
         admin: 'Admin',
-        administrator: 'Administrator',
-        access: 'Admin access',
+        roles: { superadmin: 'Superadmin', admin: 'Administrator', editor: 'Editor' },
+        access: 'Staff & access',
+        password: 'Change password',
         settings: 'Settings',
         logout: 'Logout',
     },
@@ -46,10 +49,11 @@ interface AdminHeaderProps {
         avatar_url?: string | null
     }
     onOpenMobile?: () => void
+    role: StaffRole
     canManageAdmins?: boolean
 }
 
-export function AdminHeader({ user, onOpenMobile, canManageAdmins = false }: AdminHeaderProps) {
+export function AdminHeader({ user, onOpenMobile, role, canManageAdmins = false }: AdminHeaderProps) {
     const router = useRouter()
     const t = copy[useAdminLocale()]
 
@@ -118,7 +122,7 @@ export function AdminHeader({ user, onOpenMobile, canManageAdmins = false }: Adm
                                 {displayName}
                             </span>
                             <span className="mt-1 block text-xs text-ink-500">
-                                {t.administrator}
+                                {t.roles[canManageAdmins ? 'superadmin' : role]}
                             </span>
                         </span>
 
@@ -152,12 +156,21 @@ export function AdminHeader({ user, onOpenMobile, canManageAdmins = false }: Adm
                                     {t.access}
                                 </DropdownMenuItem>
                             )}
+                            {role === 'admin' && (
+                                <DropdownMenuItem
+                                    onClick={() => router.push('/admin/settings')}
+                                    className="cursor-pointer rounded-lg text-sm"
+                                >
+                                    <Settings className="mr-2 size-4" />
+                                    {t.settings}
+                                </DropdownMenuItem>
+                            )}
                             <DropdownMenuItem
-                                onClick={() => router.push('/admin/settings')}
+                                onClick={() => router.push(STAFF_PASSWORD_PATH)}
                                 className="cursor-pointer rounded-lg text-sm"
                             >
-                                <Settings className="mr-2 size-4" />
-                                {t.settings}
+                                <KeyRound className="mr-2 size-4" />
+                                {t.password}
                             </DropdownMenuItem>
                         </DropdownMenuGroup>
 
