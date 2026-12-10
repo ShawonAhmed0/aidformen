@@ -254,6 +254,7 @@ export default async function NewsDetailPage({ params }: Props) {
                     label={t.archive.viewImage}
                     sizes="(min-width: 1024px) 704px, 100vw"
                     preload
+                    fit="contain"
                     className="aspect-16/9 rounded-2xl"
                   />
                   {coverCaption && (
@@ -904,6 +905,7 @@ function ZoomableImage({
   label,
   sizes,
   preload = false,
+  fit = "cover",
   className,
 }: {
   src: string;
@@ -912,6 +914,8 @@ function ZoomableImage({
   label: string;
   sizes: string;
   preload?: boolean;
+  /** "contain" shows the whole image (a cover may carry a printed headline), with a blurred copy behind to fill the frame. */
+  fit?: "cover" | "contain";
   className?: string;
 }) {
   return (
@@ -926,13 +930,26 @@ function ZoomableImage({
         className
       )}
     >
+      {fit === "contain" && (
+        <Image
+          src={src}
+          alt=""
+          fill
+          aria-hidden="true"
+          sizes={sizes}
+          className="scale-110 object-cover blur-xl print:hidden"
+        />
+      )}
       <Image
         src={src}
         alt={alt}
         fill
         preload={preload}
         sizes={sizes}
-        className="object-cover transition-transform duration-500 ease-out-soft group-hover:scale-[1.03]"
+        className={cn(
+          "transition-transform duration-500 ease-out-soft group-hover:scale-[1.03]",
+          fit === "contain" ? "object-contain" : "object-cover"
+        )}
       />
       {/* Always shown where there is no hover to reveal it. */}
       <span

@@ -34,16 +34,30 @@ export function ArchiveCard({
                 className
             )}
         >
-            <span className="relative flex aspect-3/2 w-full items-center justify-center overflow-hidden bg-brand-50">
+            {/* 16:9 because nearly every cover is a 16:9 news graphic, and the
+                whole image is shown (contain) so a headline printed across it
+                is never cut at the sides. A blurred copy fills any gap left by
+                a cover of another shape; same src and sizes, so one download. */}
+            <span className="relative flex aspect-video w-full items-center justify-center overflow-hidden bg-brand-50">
                 {item.cover ? (
-                    <Image
-                        src={item.cover}
-                        alt=""
-                        fill
-                        priority={priority}
-                        sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-                        className="object-cover transition-transform duration-500 ease-out-soft group-hover:scale-105"
-                    />
+                    <>
+                        <Image
+                            src={item.cover}
+                            alt=""
+                            fill
+                            aria-hidden="true"
+                            sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                            className="scale-110 object-cover blur-xl"
+                        />
+                        <Image
+                            src={item.cover}
+                            alt=""
+                            fill
+                            priority={priority}
+                            sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                            className="object-contain transition-transform duration-500 ease-out-soft group-hover:scale-105"
+                        />
+                    </>
                 ) : (
                     <ImageOff className="size-8 text-brand-600" aria-hidden="true" />
                 )}
