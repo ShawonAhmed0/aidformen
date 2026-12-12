@@ -141,11 +141,12 @@ export function localizeHref(
   const segments = path.split("/").filter(Boolean);
   if (isLocale(segments[0])) segments.shift();
 
-  // Stored CMS links can predate a route's removal. Sign-up and the forum are
-  // gone; "join as a volunteer" style buttons now land on the contact page.
+  // Stored CMS links can predate a route's removal. The forum is gone; the old
+  // sign-up page is now membership, so "join as a volunteer" style buttons
+  // (stored as /register) land there.
   const retired: Record<string, string> = {
     archive: "news",
-    register: "contact",
+    register: "membership",
     forum: "contact",
   };
   if (segments[0] && retired[segments[0]]) segments[0] = retired[segments[0]];
