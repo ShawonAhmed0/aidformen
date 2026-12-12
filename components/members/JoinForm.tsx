@@ -21,9 +21,10 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { InvolvementFields } from "./InvolvementFields";
 import { Select } from "./Select";
 
-type Errors = Partial<Record<"name" | "email" | "phone" | "password" | "confirm" | "form", string>>;
+type Errors = Partial<Record<"name" | "email" | "phone" | "profession" | "password" | "confirm" | "form", string>>;
 
 export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: MembershipSettings }) {
   const t = membershipCopy[locale];
@@ -51,11 +52,13 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
     const phone = normalizeBdPhone(String(form.get("phone") ?? ""));
     const password = String(form.get("password") ?? "");
     const confirm = String(form.get("confirm") ?? "");
+    const profession = String(form.get("profession") ?? "");
 
     const found: Errors = {};
     if (!name) found.name = t.join.errName;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) found.email = t.join.errEmail;
     if (!phone) found.phone = t.join.errPhone;
+    if (!profession) found.profession = t.involvement.errProfession;
     if (password.length < 8) found.password = t.join.errPassword;
     else if (password !== confirm) found.confirm = t.join.errMatch;
     setErrors(found);
@@ -74,6 +77,8 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
           phone,
           district: form.get("district") || null,
           blood_group: form.get("blood_group") || null,
+          profession,
+          roles: form.getAll("roles").map(String),
         },
         emailRedirectTo: `${window.location.origin}/${locale}/auth/callback?next=/${locale}/account`,
       },
@@ -198,6 +203,8 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
           )}
         </Field>
       </div>
+
+      <InvolvementFields locale={locale} requireProfession error={errors.profession} />
 
       <Field
         label={t.join.password}

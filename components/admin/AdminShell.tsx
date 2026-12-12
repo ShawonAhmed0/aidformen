@@ -20,6 +20,8 @@ type AdminShellProps = {
     orgName: string;
     role: StaffRole;
     canManageAdmins: boolean;
+    /** Registrations in the rolling last 30 days; null for editors. */
+    newMembers: number | null;
     /** Interface language, read from the cookie on the server. */
     locale: AdminLocale;
     children: React.ReactNode;
@@ -38,6 +40,7 @@ export function AdminShell({
     orgName,
     role,
     canManageAdmins,
+    newMembers,
     locale,
     children,
 }: AdminShellProps) {
@@ -107,6 +110,7 @@ export function AdminShell({
                     user={user}
                     role={role}
                     canManageAdmins={canManageAdmins}
+                    newMembers={newMembers}
                     onOpenMobile={() => setMobileOpen(true)}
                 />
 

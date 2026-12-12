@@ -1,7 +1,8 @@
 'use client'
 
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { LogOut, Settings, ShieldCheck, ChevronDown, Menu, KeyRound } from 'lucide-react'
+import { LogOut, Settings, ShieldCheck, ChevronDown, Menu, KeyRound, UserPlus } from 'lucide-react'
 import { createBrowserClient } from '@supabase/ssr'
 
 import {
@@ -28,6 +29,7 @@ const copy = {
         password: 'পাসওয়ার্ড বদলান',
         settings: 'সেটিংস',
         logout: 'লগআউট',
+        newMembers: (n: string) => `গত ৩০ দিনে ${n} জন নতুন সদস্য`,
     },
     en: {
         openNav: 'Open navigation',
@@ -39,6 +41,7 @@ const copy = {
         password: 'Change password',
         settings: 'Settings',
         logout: 'Logout',
+        newMembers: (n: string) => `${n} new members in the last 30 days`,
     },
 }
 
@@ -51,11 +54,14 @@ interface AdminHeaderProps {
     onOpenMobile?: () => void
     role: StaffRole
     canManageAdmins?: boolean
+    /** Registrations in the rolling last 30 days; null hides it (editors). */
+    newMembers?: number | null
 }
 
-export function AdminHeader({ user, onOpenMobile, role, canManageAdmins = false }: AdminHeaderProps) {
+export function AdminHeader({ user, onOpenMobile, role, canManageAdmins = false, newMembers = null }: AdminHeaderProps) {
     const router = useRouter()
-    const t = copy[useAdminLocale()]
+    const locale = useAdminLocale()
+    const t = copy[locale]
 
     const supabase = createBrowserClient(
         process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -90,7 +96,9 @@ export function AdminHeader({ user, onOpenMobile, role, canManageAdmins = false 
                     <Menu className="size-5" />
                 </button>
 
-                <div className="min-w-0">
+                {/* Below sm there is room for a few letters at most, which read
+                    as a glitch ("W."), so the greeting waits for wider screens. */}
+                <div className="hidden min-w-0 sm:block">
                     <p className="truncate text-sm font-semibold tracking-tight text-ink-900">
                         {t.welcome(displayName.split(' ')[0])}
                     </p>
@@ -101,8 +109,22 @@ export function AdminHeader({ user, onOpenMobile, role, canManageAdmins = false 
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
-                {/* The search box and bell that sat here did nothing; the
-                    one header control an editor needs is the language. */}
+                {newMembers !== null && (
+                    <Link
+                        href="/admin/members?segment=new"
+                        aria-label={t.newMembers(newMembers.toLocaleString(locale === 'bn' ? 'bn-BD' : 'en-GB'))}
+                        title={t.newMembers(newMembers.toLocaleString(locale === 'bn' ? 'bn-BD' : 'en-GB'))}
+                        className="flex h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm text-ink-700 transition-ui hover:bg-ink-100 hover:text-ink-900"
+                    >
+                        <UserPlus className="size-4 text-brand-700" aria-hidden="true" />
+                        <span className="font-semibold tabular-nums">
+                            {newMembers.toLocaleString(locale === 'bn' ? 'bn-BD' : 'en-GB')}
+                        </span>
+                        <span className="hidden text-ink-500 xl:inline">
+                            {locale === 'bn' ? 'নতুন (৩০ দিন)' : 'new (30 days)'}
+                        </span>
+                    </Link>
+                )}
                 <AdminLocaleToggle />
 
                 <DropdownMenu>

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { Camera, Eye, Loader2, Lock, UserRound } from "lucide-react";
+import { BriefcaseBusiness, Camera, Eye, Loader2, Lock, UserRound } from "lucide-react";
 import { toast } from "sonner";
 
 import { saveMemberProfile } from "@/lib/actions/members";
@@ -11,18 +11,24 @@ import { membershipCopy } from "@/lib/i18n/membership";
 import { uploadMemberPhoto } from "@/lib/supabase/member-upload";
 import {
   bloodGroups,
-  memberInterests,
   sortedDistricts,
   type MemberRow,
 } from "@/lib/types/members";
-import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { InvolvementFields } from "./InvolvementFields";
 import { Select } from "./Select";
 
-type Prefill = { full_name?: string; phone?: string; district?: string; blood_group?: string };
+type Prefill = {
+  full_name?: string;
+  phone?: string;
+  district?: string;
+  blood_group?: string;
+  profession?: string;
+  roles?: string[];
+};
 
 /**
  * The member's own profile, split the way the data is: what the ID card shows,
@@ -41,6 +47,7 @@ export function MemberProfileForm({
   prefill?: Prefill;
 }) {
   const t = membershipCopy[locale].profile;
+  const involvement = membershipCopy[locale].involvement;
   const router = useRouter();
   const fileInput = useRef<HTMLInputElement>(null);
   const [photo, setPhoto] = useState(member?.photo_url ?? "");
@@ -75,8 +82,6 @@ export function MemberProfileForm({
     toast.success(t.saved);
     router.refresh();
   };
-
-  const chosenInterests = new Set(member?.interests ?? []);
 
   return (
     <form onSubmit={submit} className="space-y-8">
@@ -176,29 +181,21 @@ export function MemberProfileForm({
           </Field>
         </div>
 
-        <fieldset>
-          <legend className="text-sm font-medium text-ink-800">{t.interests}</legend>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {memberInterests.map((interest) => (
-              <label
-                key={interest.id}
-                className={cn(
-                  "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-ink-200 bg-surface px-4 text-sm text-ink-700 transition-ui",
-                  "hover:border-brand-300 has-[:checked]:border-brand-700 has-[:checked]:bg-brand-50 has-[:checked]:text-brand-800"
-                )}
-              >
-                <input
-                  type="checkbox"
-                  name="interests"
-                  value={interest.id}
-                  defaultChecked={chosenInterests.has(interest.id)}
-                  className="size-4 accent-brand-800"
-                />
-                {interest[locale]}
-              </label>
-            ))}
-          </div>
-        </fieldset>
+      </section>
+
+      <section aria-labelledby="profile-involvement" className="space-y-5 border-t border-ink-200 pt-8">
+        <div>
+          <h3 id="profile-involvement" className="flex items-center gap-2 text-base font-semibold text-ink-900">
+            <BriefcaseBusiness className="size-4 text-brand-700" aria-hidden="true" />
+            {involvement.title}
+          </h3>
+          <p className="mt-1 text-sm text-ink-500">{involvement.hint}</p>
+        </div>
+        <InvolvementFields
+          locale={locale}
+          profession={member ? member.profession : prefill?.profession}
+          roles={member ? member.interests : prefill?.roles}
+        />
       </section>
 
       <section aria-labelledby="profile-private" className="space-y-5 border-t border-ink-200 pt-8">

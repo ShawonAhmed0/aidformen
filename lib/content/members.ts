@@ -5,7 +5,11 @@ import { createClient } from "@/lib/supabase/server";
 import {
   defaultMembershipSettings,
   isExpiringSoon,
+  isNewMember,
+  memberTags,
+  memberTagIds,
   VERIFY_TOKEN_PATTERN,
+  type MemberTag,
   type VerifiedCard,
   MEMBER_PAYMENT_BUCKET,
   memberStanding,
@@ -55,7 +59,16 @@ export type MyMembership = {
   member: MemberRow | null;
   payments: PaymentRow[];
   /** What the sign-up form stored on the login, to prefill a missing profile. */
-  prefill: { full_name?: string; phone?: string; district?: string; blood_group?: string };
+  prefill: MemberPrefill;
+};
+
+export type MemberPrefill = {
+  full_name?: string;
+  phone?: string;
+  district?: string;
+  blood_group?: string;
+  profession?: string;
+  roles?: string[];
 };
 
 /** The signed-in visitor's own membership, or null when signed out. */
@@ -89,6 +102,8 @@ export async function getMyMembership(): Promise<MyMembership | null> {
       phone: text("phone"),
       district: text("district"),
       blood_group: text("blood_group"),
+      profession: text("profession"),
+      roles: Array.isArray(meta.roles) ? meta.roles.filter((r): r is string => typeof r === "string") : undefined,
     },
   };
 }
@@ -100,14 +115,29 @@ export async function getMyMembership(): Promise<MyMembership | null> {
 export type MemberListRow = MemberRow & {
   standing: MemberStanding;
   pendingPayment: boolean;
+  tags: MemberTag[];
+  /** Registered within the rolling NEW_MEMBER_DAYS window. */
+  isNew: boolean;
 };
+
+/** A saved view over the derived tags, plus "new in the last 30 days". */
+export const memberSegments = ["new", ...memberTagIds] as const;
+export type MemberSegment = (typeof memberSegments)[number];
+
+/** Members who gave no district, as a district filter value. */
+export const NO_DISTRICT = "none";
 
 export type MemberFilters = {
   q: string;
-  /** "renewal": ending within the renewal window, or lapsed in the last 60 days. */
-  standing: MemberStanding | "pending" | "renewal" | "";
+  /**
+   * "renewal": ending within the renewal window, or lapsed in the last 60 days.
+   * "paid": in good standing now (active or lifetime).
+   */
+  standing: MemberStanding | "paid" | "pending" | "renewal" | "";
   district: string;
-  interest: string;
+  profession: string;
+  role: string;
+  segment: MemberSegment | "";
   blood: string;
 };
 
@@ -117,12 +147,15 @@ export function parseMemberFilters(params: Record<string, string | string[] | un
     return (Array.isArray(value) ? value[0] : value)?.trim() ?? "";
   };
   const standing = one("standing");
-  const standings: readonly string[] = ["free", "active", "expired", "lifetime", "pending", "renewal"];
+  const standings: readonly string[] = ["free", "active", "expired", "lifetime", "paid", "pending", "renewal"];
+  const segment = one("segment");
   return {
     q: one("q").slice(0, 100),
     standing: standings.includes(standing) ? (standing as MemberFilters["standing"]) : "",
     district: one("district").slice(0, 40),
-    interest: one("interest").slice(0, 40),
+    profession: one("profession").slice(0, 40),
+    role: one("role").slice(0, 40),
+    segment: (memberSegments as readonly string[]).includes(segment) ? (segment as MemberSegment) : "",
     blood: one("blood").slice(0, 3),
   };
 }
@@ -169,6 +202,8 @@ export async function getAllMembers(): Promise<{ ok: true; members: MemberListRo
       ...member,
       standing: memberStanding(member, now),
       pendingPayment: waiting.has(member.id),
+      tags: memberTags(member),
+      isNew: isNewMember(member, now),
     })),
   };
 }
@@ -188,15 +223,27 @@ export function filterMembers(members: MemberListRow[], filters: MemberFilters) 
   const digits = q.replace(/[^\d]/g, "");
   const now = Date.now();
   return members.filter((m) => {
-    if (filters.standing === "pending") {
+    if (filters.standing === "paid") {
+      if (m.standing !== "active" && m.standing !== "lifetime") return false;
+    } else if (filters.standing === "pending") {
       if (!m.pendingPayment) return false;
     } else if (filters.standing === "renewal") {
       if (!needsRenewal(m, now)) return false;
     } else if (filters.standing && m.standing !== filters.standing) {
       return false;
     }
-    if (filters.district && m.district !== filters.district) return false;
-    if (filters.interest && !(m.interests ?? []).includes(filters.interest)) return false;
+    if (filters.district === NO_DISTRICT) {
+      if (m.district) return false;
+    } else if (filters.district && m.district !== filters.district) {
+      return false;
+    }
+    if (filters.profession && m.profession !== filters.profession) return false;
+    if (filters.role && !(m.interests ?? []).includes(filters.role)) return false;
+    if (filters.segment === "new") {
+      if (!m.isNew) return false;
+    } else if (filters.segment && !m.tags.includes(filters.segment)) {
+      return false;
+    }
     if (filters.blood && m.blood_group !== filters.blood) return false;
     if (q) {
       const haystack = [m.full_name, m.full_name_en, m.email, m.member_code].filter(Boolean).join(" ").toLowerCase();

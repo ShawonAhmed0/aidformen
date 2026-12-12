@@ -250,8 +250,28 @@ Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
 - Member-facing action errors are bilingual (the form sends `locale`); admin
   ones stay Bengali. Copy lives in `lib/i18n/membership.ts`.
 - Exports leave out NID and address on purpose.
-- The interests list in `lib/types/members.ts` is a placeholder until the
-  client confirms it.
+- `interests` now holds the client's **member roles** (`memberRoles`:
+  general member, advisor, volunteer, media, research, legal, writer, donor);
+  the column name predates the list.
+
+### Member CRM, stage 1 (migration 0027)
+
+- `profession` (single choice, `professions`), required on the join form,
+  checked by shape only in the database. "Victim" is deliberately not a
+  profession: people in a case go through the chatbot and the Problem feed.
+- **Tags are derived, never stored** (`memberTags`): `priority` (advisor,
+  volunteer or donor), `media_lead` (journalist wanting more than general
+  membership), `researcher` (by profession). "New" is a rolling 30 days
+  (`isNewMember`, `newSince`), not a calendar month.
+- `/admin/members`: summary cards, a district table and a status bar that
+  each honour every filter but their own; filters `segment` (new + tags),
+  `profession`, `role`, `standing=paid`, `district=none`. The filter form is
+  keyed on the query, or its uncontrolled selects keep stale values after a
+  click in the table.
+- The admin header shows the 30-day count to admins only (one `head` count
+  in the layout; RLS gives editors 0).
+- Not built yet: follow-up status and notes, priority score, coordinator
+  role, donation/app analytics, importing the client's old form data.
 
 ### Tier 2: cards, comments, growth, renewals (migration 0025)
 

@@ -7,7 +7,8 @@ import {
   districts,
   MEMBER_PAYMENT_BUCKET,
   MEMBER_PHOTO_BUCKET,
-  memberInterests,
+  isProfession,
+  memberRoles,
   memberPlans,
   normalizeBdPhone,
   normalizeNid,
@@ -85,7 +86,8 @@ export async function saveMemberProfile(form: FormData): Promise<ActionResult> {
 
     const district = (form.get("district") as string | null) ?? "";
     const bloodGroup = (form.get("blood_group") as string | null) ?? "";
-    const knownInterests = new Set<string>(memberInterests.map((i) => i.id));
+    const profession = (form.get("profession") as string | null) ?? "";
+    const knownRoles = new Set<string>(memberRoles.map((r) => r.id));
 
     const fields = {
       full_name: fullName,
@@ -93,10 +95,11 @@ export async function saveMemberProfile(form: FormData): Promise<ActionResult> {
       phone,
       district: districts.some((d) => d.id === district) ? district : null,
       blood_group: (bloodGroups as readonly string[]).includes(bloodGroup) ? bloodGroup : null,
+      profession: isProfession(profession) ? profession : null,
       interests: form
-        .getAll("interests")
+        .getAll("roles")
         .map(String)
-        .filter((id, index, all) => knownInterests.has(id) && all.indexOf(id) === index),
+        .filter((id, index, all) => knownRoles.has(id) && all.indexOf(id) === index),
       nid,
       address: optionalText(form, "address", 500),
       photo_url: ownPhotoUrl((form.get("photo_url") as string | null)?.trim() || null, user.id, lang),

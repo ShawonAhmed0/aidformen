@@ -5,9 +5,11 @@ import { addSheet, newWorkbook, xlsxResponse } from "@/lib/reports/workbook";
 import {
   districtLabel,
   districts,
-  interestLabel,
   memberPlans,
+  memberTagLabels,
   planLabels,
+  professionLabel,
+  roleLabel,
   standingLabels,
 } from "@/lib/types/members";
 
@@ -21,7 +23,9 @@ const headers = {
     "মেয়াদ",
     "জেলা",
     "রক্তের গ্রুপ",
-    "আগ্রহ",
+    "পেশা",
+    "যেভাবে যুক্ত হতে চান",
+    "ট্যাগ",
     "পদবি",
     "মোবাইল",
     "ইমেইল",
@@ -38,7 +42,9 @@ const headers = {
     "Valid until",
     "District",
     "Blood group",
-    "Interests",
+    "Profession",
+    "Involvement",
+    "Tags",
     "Designation",
     "Mobile",
     "Email",
@@ -54,6 +60,9 @@ const sheets = {
 };
 
 const yes = { bn: "হ্যাঁ", en: "Yes" };
+const newLabel = { bn: "নতুন (৩০ দিন)", en: "New (30 days)" };
+/** The mobile column, kept as text so Excel doesn't drop its leading 0. */
+const PHONE_COLUMN = headers.en.indexOf("Mobile");
 
 function quote(text: string) {
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
@@ -93,7 +102,9 @@ export async function GET(request: Request) {
     m.plan === "general" ? date(m.expires_at) : "",
     districtLabel(m.district, locale),
     m.blood_group,
-    (m.interests ?? []).map((i) => interestLabel(i, locale)).join(", "),
+    professionLabel(m.profession, locale),
+    (m.interests ?? []).map((id) => roleLabel(id, locale)).join(", "),
+    [...(m.isNew ? [newLabel[locale]] : []), ...m.tags.map((tag) => memberTagLabels[tag][locale])].join(", "),
     locale === "en" ? m.designation_en || m.designation : m.designation,
     m.phone,
     m.email,
@@ -106,7 +117,7 @@ export async function GET(request: Request) {
   if (params.format === "xlsx") {
     const s = sheets[locale];
     const workbook = newWorkbook();
-    addSheet(workbook, s.members, headers[locale], values, [16, 26, 24, 22, 12, 12, 16, 10, 40, 20, 14, 28, 12, 12, 12]);
+    addSheet(workbook, s.members, headers[locale], values, [16, 26, 24, 22, 12, 12, 16, 10, 22, 40, 30, 20, 14, 28, 12, 12, 12]);
 
     const byDistrict = new Map<string, number>();
     for (const m of rows) byDistrict.set(m.district ?? "", (byDistrict.get(m.district ?? "") ?? 0) + 1);
@@ -136,7 +147,7 @@ export async function GET(request: Request) {
       row
         // Keeps the phone's leading 0 in Excel; it is validated digits, so the
         // one cell allowed to be a formula.
-        .map((value, index) => (index === 10 && value ? quote(`="${value}"`) : cell(value)))
+        .map((value, index) => (index === PHONE_COLUMN && value ? quote(`="${value}"`) : cell(value)))
         .join(",")
     ),
   ];

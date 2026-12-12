@@ -113,29 +113,95 @@ export const districts = [
 export type DistrictId = (typeof districts)[number]["id"];
 
 /**
- * What a member can say they want to help with. A first list, to be confirmed
- * with the foundation; ids are stored, so rename labels freely but keep ids.
+ * What a member does. Ids are stored and the database checks only their
+ * shape, so labels and the list itself can change freely. "Victim" from the
+ * client's draft list is left out on purpose: people in a case are helped
+ * through the chatbot intake and the Problem feed, not ranked as members.
  */
-export const memberInterests = [
-  { id: "legal_aid", bn: "আইনি সহায়তা", en: "Legal aid" },
-  { id: "counselling", bn: "মানসিক স্বাস্থ্য ও কাউন্সেলিং", en: "Mental health & counselling" },
-  { id: "family", bn: "পারিবারিক ও সন্তান-সংক্রান্ত বিষয়", en: "Family & child custody" },
-  { id: "research", bn: "গবেষণা ও তথ্য সংগ্রহ", en: "Research & data" },
-  { id: "awareness", bn: "সচেতনতা ক্যাম্পেইন", en: "Awareness campaigns" },
-  { id: "events", bn: "অনুষ্ঠান ও স্বেচ্ছাসেবা", en: "Events & volunteering" },
-  { id: "media", bn: "মিডিয়া ও যোগাযোগ", en: "Media & communication" },
-  { id: "fundraising", bn: "তহবিল সংগ্রহ", en: "Fundraising" },
+export const professions = [
+  { id: "journalist", bn: "সাংবাদিক", en: "Journalist" },
+  { id: "researcher", bn: "গবেষক / শিক্ষাবিদ", en: "Researcher / academic" },
+  { id: "lawyer", bn: "আইনজীবী", en: "Lawyer" },
+  { id: "doctor", bn: "চিকিৎসক / মনোবিজ্ঞানী", en: "Doctor / psychologist" },
+  { id: "business", bn: "ব্যবসা / কর্পোরেট", en: "Business / corporate" },
+  { id: "student", bn: "শিক্ষার্থী", en: "Student" },
+  { id: "other", bn: "অন্যান্য", en: "Other" },
 ] as const;
 
-export type InterestId = (typeof memberInterests)[number]["id"];
+export type ProfessionId = (typeof professions)[number]["id"];
+
+export function isProfession(id: string | null | undefined): id is ProfessionId {
+  return professions.some((p) => p.id === id);
+}
+
+export function professionLabel(id: string | null | undefined, locale: "bn" | "en"): string | null {
+  if (!id) return null;
+  return professions.find((p) => p.id === id)?.[locale] ?? id;
+}
+
+/**
+ * How a member would like to be involved (several may be chosen). Stored in
+ * the `interests` column; ids are stored, so rename labels freely but keep ids.
+ */
+export const memberRoles = [
+  { id: "general_member", bn: "সাধারণ সদস্য", en: "General member" },
+  { id: "advisor", bn: "উপদেষ্টা", en: "Advisor" },
+  { id: "volunteer", bn: "টিম সদস্য / স্বেচ্ছাসেবক", en: "Team member / volunteer" },
+  { id: "media_support", bn: "সাংবাদিকতা / মিডিয়া সহায়তা", en: "Journalism / media support" },
+  { id: "research_support", bn: "গবেষণা সহায়তা", en: "Research support" },
+  { id: "legal_support", bn: "আইনি সহায়তা", en: "Legal support" },
+  { id: "writer", bn: "লেখক / কনটেন্ট সহায়তা", en: "Writer / content contributor" },
+  { id: "donor", bn: "দাতা", en: "Donor" },
+] as const;
+
+export type MemberRoleId = (typeof memberRoles)[number]["id"];
 
 export function districtLabel(id: string | null | undefined, locale: "bn" | "en"): string | null {
   if (!id) return null;
   return districts.find((d) => d.id === id)?.[locale] ?? id;
 }
 
-export function interestLabel(id: string, locale: "bn" | "en"): string {
-  return memberInterests.find((i) => i.id === id)?.[locale] ?? id;
+export function roleLabel(id: string, locale: "bn" | "en"): string {
+  return memberRoles.find((r) => r.id === id)?.[locale] ?? id;
+}
+
+/**
+ * Automatic tags, worked out from profession and roles on every read and
+ * never stored, so they follow any change to the profile.
+ *
+ * - researcher: by profession, whatever role was chosen.
+ * - media_lead: a journalist who wants to do more than be a general member.
+ * - priority: a would-be advisor, volunteer or donor (the follow-up list).
+ */
+export const memberTagIds = ["priority", "media_lead", "researcher"] as const;
+export type MemberTag = (typeof memberTagIds)[number];
+
+export const memberTagLabels: Record<MemberTag, { bn: string; en: string }> = {
+  priority: { bn: "অগ্রাধিকার ফলো-আপ", en: "Priority follow-up" },
+  media_lead: { bn: "মিডিয়া লিড", en: "Media lead" },
+  researcher: { bn: "গবেষক", en: "Researcher" },
+};
+
+const PRIORITY_ROLES: readonly string[] = ["advisor", "volunteer", "donor"];
+
+export function memberTags(member: Pick<MemberRow, "profession" | "interests">): MemberTag[] {
+  const roles = member.interests ?? [];
+  const tags: MemberTag[] = [];
+  if (roles.some((r) => PRIORITY_ROLES.includes(r))) tags.push("priority");
+  if (member.profession === "journalist" && roles.some((r) => r !== "general_member")) tags.push("media_lead");
+  if (member.profession === "researcher") tags.push("researcher");
+  return tags;
+}
+
+/** "New" is a rolling window, not a calendar month. */
+export const NEW_MEMBER_DAYS = 30;
+
+export function newSince(now: number = Date.now()) {
+  return new Date(now - NEW_MEMBER_DAYS * 86_400_000);
+}
+
+export function isNewMember(member: Pick<MemberRow, "created_at">, now: number = Date.now()) {
+  return new Date(member.created_at).getTime() >= newSince(now).getTime();
 }
 
 /** The district list in the reader's alphabetical order. */
@@ -193,6 +259,8 @@ export type MemberRow = {
   email: string | null;
   district: string | null;
   blood_group: string | null;
+  profession: string | null;
+  /** The chosen member roles (memberRoles ids); the column predates the list. */
   interests: string[] | null;
   nid: string | null;
   address: string | null;

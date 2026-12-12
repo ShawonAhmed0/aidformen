@@ -12,8 +12,12 @@ import { SITE_ORIGIN } from "@/lib/site";
 import { getAdminLocale } from "@/lib/i18n/admin-server";
 import {
   districtLabel,
-  interestLabel,
+  isNewMember,
   memberStanding,
+  memberTagLabels,
+  memberTags,
+  professionLabel,
+  roleLabel,
   planLabels,
   standingLabels,
 } from "@/lib/types/members";
@@ -32,7 +36,10 @@ const copy = {
     district: "জেলা",
     blood: "রক্তের গ্রুপ",
     designation: "পদবি",
-    interests: "আগ্রহ",
+    profession: "পেশা",
+    roles: "যেভাবে যুক্ত হতে চান",
+    tags: "ট্যাগ",
+    newTag: "নতুন (৩০ দিনে)",
     phone: "মোবাইল",
     email: "ইমেইল",
     nid: "NID",
@@ -59,7 +66,10 @@ const copy = {
     district: "District",
     blood: "Blood group",
     designation: "Designation",
-    interests: "Interests",
+    profession: "Profession",
+    roles: "Involvement",
+    tags: "Tags",
+    newTag: "New (last 30 days)",
     phone: "Mobile",
     email: "Email",
     nid: "NID",
@@ -175,7 +185,6 @@ export default async function AdminMemberPage({ params }: { params: Promise<{ id
             {row(t.designation, [member.designation, member.designation_en].filter(Boolean).join(" / "))}
             {row(t.district, districtLabel(member.district, locale))}
             {row(t.blood, member.blood_group)}
-            {row(t.interests, (member.interests ?? []).map((i) => interestLabel(i, locale)).join(", "))}
           </dl>
         </section>
         <section className="rounded-xl border border-ink-200 bg-surface p-5 shadow-xs">
@@ -184,6 +193,25 @@ export default async function AdminMemberPage({ params }: { params: Promise<{ id
             {t.private}
           </h2>
           <dl className="mt-2 divide-y divide-ink-100">
+            {row(t.profession, professionLabel(member.profession, locale))}
+            {row(t.roles, (member.interests ?? []).map((id) => roleLabel(id, locale)).join(", "))}
+            {row(
+              t.tags,
+              (isNewMember(member) || memberTags(member).length > 0) && (
+                <span className="flex flex-wrap gap-1">
+                  {isNewMember(member) && (
+                    <Badge tone="brand" size="sm">
+                      {t.newTag}
+                    </Badge>
+                  )}
+                  {memberTags(member).map((tag) => (
+                    <Badge key={tag} tone="neutral" size="sm">
+                      {memberTagLabels[tag][locale]}
+                    </Badge>
+                  ))}
+                </span>
+              )
+            )}
             {row(t.phone, <a href={`tel:${member.phone}`} className="tabular-nums text-brand-700 hover:underline">{member.phone}</a>)}
             {row(t.email, member.email && <a href={`mailto:${member.email}`} className="text-brand-700 hover:underline">{member.email}</a>)}
             {row(t.nid, member.nid && <span className="tabular-nums">{member.nid}</span>)}
