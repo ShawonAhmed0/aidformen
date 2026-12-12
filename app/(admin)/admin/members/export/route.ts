@@ -102,7 +102,7 @@ export async function GET(request: Request) {
     m.plan === "general" ? date(m.expires_at) : "",
     districtLabel(m.district, locale),
     m.blood_group,
-    professionLabel(m.profession, locale),
+    professionLabel(m.profession, locale, m.profession_other),
     (m.interests ?? []).map((id) => roleLabel(id, locale)).join(", "),
     [...(m.isNew ? [newLabel[locale]] : []), ...m.tags.map((tag) => memberTagLabels[tag][locale])].join(", "),
     locale === "en" ? m.designation_en || m.designation : m.designation,

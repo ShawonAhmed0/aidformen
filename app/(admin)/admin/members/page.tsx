@@ -530,7 +530,7 @@ export default async function AdminMembersPage({
       ) : (
         <ul className="divide-y divide-ink-100 overflow-hidden rounded-xl border border-ink-200 bg-surface shadow-xs">
           {rows.map((m) => {
-            const profession = professionLabel(m.profession, locale);
+            const profession = professionLabel(m.profession, locale, m.profession_other);
             return (
               <li key={m.id}>
                 <Link

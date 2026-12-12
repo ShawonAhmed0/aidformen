@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, BellRing, Lock, MessageCircle, Phone, UserRound } from "lucide-react";
+import { ArrowLeft, BellRing, ExternalLink, Lock, MessageCircle, Phone, UserRound } from "lucide-react";
 
 import { MemberAdminEditor } from "@/components/admin/MemberAdminEditor";
 import { ReissueCardButton } from "@/components/admin/ReissueCardButton";
@@ -12,6 +12,7 @@ import { SITE_ORIGIN } from "@/lib/site";
 import { getAdminLocale } from "@/lib/i18n/admin-server";
 import {
   districtLabel,
+  idDocumentLabels,
   isNewMember,
   memberStanding,
   memberTagLabels,
@@ -44,6 +45,9 @@ const copy = {
     email: "ইমেইল",
     nid: "NID",
     address: "ঠিকানা",
+    idDocument: "পরিচয়ের প্রমাণ",
+    openDocument: "খুলুন",
+    noDocument: "দেওয়া হয়নি",
     payments: "পেমেন্ট",
     noPayments: "কোনো পেমেন্ট নেই।",
     renewalSoon: (d: string) => `মেয়াদ শেষ হবে ${d}। নবায়নের কথা মনে করিয়ে দিন।`,
@@ -74,6 +78,9 @@ const copy = {
     email: "Email",
     nid: "NID",
     address: "Address",
+    idDocument: "Proof of identity",
+    openDocument: "Open",
+    noDocument: "Not given",
     payments: "Payments",
     noPayments: "No payments.",
     renewalSoon: (d: string) => `Membership ends on ${d}. Remind them to renew.`,
@@ -94,7 +101,7 @@ export default async function AdminMemberPage({ params }: { params: Promise<{ id
   if (!detail) notFound();
 
   const t = copy[locale];
-  const { member, payments } = detail;
+  const { member, payments, idDocumentUrl } = detail;
   const standing = memberStanding(member);
   const date = (iso: string) =>
     new Intl.DateTimeFormat(locale === "bn" ? "bn-BD" : "en-GB", { dateStyle: "long", timeZone: "Asia/Dhaka" }).format(
@@ -193,7 +200,7 @@ export default async function AdminMemberPage({ params }: { params: Promise<{ id
             {t.private}
           </h2>
           <dl className="mt-2 divide-y divide-ink-100">
-            {row(t.profession, professionLabel(member.profession, locale))}
+            {row(t.profession, professionLabel(member.profession, locale, member.profession_other))}
             {row(t.roles, (member.interests ?? []).map((id) => roleLabel(id, locale)).join(", "))}
             {row(
               t.tags,
@@ -216,6 +223,24 @@ export default async function AdminMemberPage({ params }: { params: Promise<{ id
             {row(t.email, member.email && <a href={`mailto:${member.email}`} className="text-brand-700 hover:underline">{member.email}</a>)}
             {row(t.nid, member.nid && <span className="tabular-nums">{member.nid}</span>)}
             {row(t.address, member.address && <span className="whitespace-pre-line">{member.address}</span>)}
+            {row(
+              t.idDocument,
+              idDocumentUrl ? (
+                <a
+                  href={idDocumentUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 text-brand-700 hover:underline"
+                >
+                  {member.id_document_type ? idDocumentLabels[member.id_document_type][locale] : t.idDocument}
+                  <span aria-hidden="true">·</span>
+                  {t.openDocument}
+                  <ExternalLink className="size-3.5" aria-hidden="true" />
+                </a>
+              ) : (
+                <span className="text-ink-500">{t.noDocument}</span>
+              )
+            )}
           </dl>
         </section>
       </div>

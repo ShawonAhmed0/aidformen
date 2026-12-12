@@ -1,6 +1,6 @@
 import { createClient } from "./client";
 import { prepareImageForUpload } from "@/lib/images/prepare-upload";
-import { MEMBER_PAYMENT_BUCKET, MEMBER_PHOTO_BUCKET } from "@/lib/types/members";
+import { MEMBER_DOCUMENT_BUCKET, MEMBER_PAYMENT_BUCKET, MEMBER_PHOTO_BUCKET } from "@/lib/types/members";
 
 /**
  * Browser-direct uploads for members, into their own folder of the member
@@ -45,7 +45,7 @@ async function upload(bucket: string, original: File, maxEdge: number, allowPdf:
   if (!user) return { ok: false, error: errors.signedOut[lang] };
 
   const file = isPdf ? original : await prepareImageForUpload(original, maxEdge);
-  // The buckets' own limits: 3 MB for photos, 5 MB for payment proof.
+  // The buckets' own limits: 3 MB for photos, 5 MB for payment proof and documents.
   if (file.size > (bucket === MEMBER_PHOTO_BUCKET ? 3 : 5) * 1024 * 1024) {
     return { ok: false, error: errors.big[lang] };
   }
@@ -67,6 +67,18 @@ async function upload(bucket: string, original: File, maxEdge: number, allowPdf:
 /** The card photo: public, so the card and its check page can show it. */
 export const uploadMemberPhoto = (file: File, lang: Lang) =>
   upload(MEMBER_PHOTO_BUCKET, file, 900, false, lang);
+
+/** Checked before anything is created, so a bad file fails before sign-up. */
+export function checkMemberFile(file: File, allowPdf: boolean, lang: Lang): string | null {
+  const isPdf = file.type === "application/pdf";
+  if (!IMAGE_TYPES.includes(file.type) && !(allowPdf && isPdf)) return (allowPdf ? errors.typeOrPdf : errors.type)[lang];
+  if (file.size > MAX_PICKED_BYTES || (isPdf && file.size > 5 * 1024 * 1024)) return errors.big[lang];
+  return null;
+}
+
+/** NID, passport or birth certificate: private; only the member and admins can open it. */
+export const uploadIdDocument = (file: File, lang: Lang) =>
+  upload(MEMBER_DOCUMENT_BUCKET, file, 2000, true, lang);
 
 /** Payment proof: private; only the member and admins can open it. */
 export const uploadPaymentProof = (file: File, lang: Lang) =>

@@ -257,7 +257,9 @@ Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
 ### Member CRM, stage 1 (migration 0027)
 
 - `profession` (single choice, `professions`), required on the join form,
-  checked by shape only in the database. "Victim" is deliberately not a
+  checked by shape only in the database. Choosing "Other" asks the member to
+  write it (`profession_other`, migration 0029, required then and cleared
+  otherwise); `professionLabel(id, locale, other)` shows "Other: Teacher". "Victim" is deliberately not a
   profession: people in a case go through the chatbot and the Problem feed.
 - **Tags are derived, never stored** (`memberTags`): `priority` (advisor,
   volunteer or donor), `media_lead` (journalist wanting more than general
@@ -272,6 +274,50 @@ Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
   in the layout; RLS gives editors 0).
 - Not built yet: follow-up status and notes, priority score, coordinator
   role, donation/app analytics, importing the client's old form data.
+
+### Joining: photo, proof of identity, bKash (migration 0028)
+
+- Every profile needs a card photo and a **proof of identity** (NID,
+  passport or birth certificate: `id_document_type` + `id_document_path`).
+  `saveMemberProfile` refuses a profile without both; the profile form asks
+  for them too, since it is where a failed sign-up finishes.
+- The document lives in the private `member-documents` bucket under
+  `<uid>/…`, opened by signed link (admin member page, the member's own
+  "View"). A CHECK keeps the stored path in the member's own folder. Never
+  on the card, the verify page or the exports.
+- Uploads need a signed-in folder, so `JoinForm` keeps the picked files in
+  state and uploads them **after** `signUp` (email confirmation is off; if it
+  is turned on, the profile form collects them later). The file inputs have
+  no `name`, so FormData never carries a photo into a Server Action.
+- A paid plan pays **on the join form** by the Bangla QR (BRAC Bank
+  PaySmart; any bKash/Nagad/bank app scans it) once
+  `membership_settings.qr_image_url` or `pay_to_number` is set: app used and
+  TrxID required, payer number optional, no screenshot (`context=join` lets
+  `submitMemberPayment` skip it; the account page's payment form still
+  requires one). Without either the block is hidden and payment happens from
+  `/account?pay=…` as before. Set them in `/admin/members/settings`, not by
+  SQL: the join page reads settings through the public cache.
+- In Bengali the member card is "পরিচয়পত্র", so the document is
+  "পরিচয়ের প্রমাণ" — keep them apart.
+
+### No duplicate members (migration 0030)
+
+- Email: Supabase Auth already refuses a second account per address.
+- Phone: a unique index on `members.phone` (already pinned to 01XXXXXXXXX,
+  so "+880…" variants can't slip past). `saveMemberProfile` turns its 23505
+  into a bilingual message.
+- `checkJoinDetails` runs **before** `signUp`, so neither a bad email nor a
+  number in use leaves a login with no profile. Email: typo and throwaway
+  rules in `lib/members/email-check.ts` (a block-list: work addresses are
+  welcome), then an MX lookup for unlisted domains (2.5 s, fails open; a
+  "null MX" counts as no mail). Parked typo domains like gamil.com DO have
+  MX records, which is why the typo rules come first.
+- The phone lookup (`member_phone_taken`) tells whether a number belongs to a
+  member, so it is service-role only, behind a 30-per-10-minutes IP limit
+  (`chat_rate_allow`), and skipped past the limit. That is the service key's
+  second job, after creating staff sign-ins.
+- All of this is a form guard: `signUp` goes from the browser straight to
+  Supabase. The unique index is the real control.
 
 ### Tier 2: cards, comments, growth, renewals (migration 0025)
 

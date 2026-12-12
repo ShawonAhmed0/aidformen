@@ -3,21 +3,25 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { BriefcaseBusiness, Camera, Eye, Loader2, Lock, UserRound } from "lucide-react";
+import { BriefcaseBusiness, Camera, Eye, IdCard, Loader2, Lock, UserRound } from "lucide-react";
 import { toast } from "sonner";
 
 import { saveMemberProfile } from "@/lib/actions/members";
 import { membershipCopy } from "@/lib/i18n/membership";
-import { uploadMemberPhoto } from "@/lib/supabase/member-upload";
+import { createClient } from "@/lib/supabase/client";
+import { checkMemberFile, uploadIdDocument, uploadMemberPhoto } from "@/lib/supabase/member-upload";
 import {
   bloodGroups,
+  MEMBER_DOCUMENT_BUCKET,
   sortedDistricts,
+  type IdDocumentType,
   type MemberRow,
 } from "@/lib/types/members";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { IdDocumentPicker } from "./IdentityFields";
 import { InvolvementFields } from "./InvolvementFields";
 import { Select } from "./Select";
 
@@ -27,6 +31,7 @@ type Prefill = {
   district?: string;
   blood_group?: string;
   profession?: string;
+  profession_other?: string;
   roles?: string[];
 };
 
@@ -48,11 +53,48 @@ export function MemberProfileForm({
 }) {
   const t = membershipCopy[locale].profile;
   const involvement = membershipCopy[locale].involvement;
+  const identity = membershipCopy[locale].identity;
   const router = useRouter();
   const fileInput = useRef<HTMLInputElement>(null);
   const [photo, setPhoto] = useState(member?.photo_url ?? "");
   const [uploading, setUploading] = useState(false);
   const [pending, setPending] = useState(false);
+  const [docType, setDocType] = useState<IdDocumentType | "">(member?.id_document_type ?? "");
+  const [docPath, setDocPath] = useState(member?.id_document_path ?? "");
+  const [docPicked, setDocPicked] = useState<{ name: string; preview: string | null } | null>(null);
+  const [docUploading, setDocUploading] = useState(false);
+  const [errors, setErrors] = useState<{ photo?: string; docType?: string; doc?: string }>({});
+
+  const pickDocument = async (file: File) => {
+    const problem = checkMemberFile(file, true, locale);
+    if (problem) {
+      setErrors((current) => ({ ...current, doc: problem }));
+      return;
+    }
+    setDocUploading(true);
+    const result = await uploadIdDocument(file, locale);
+    setDocUploading(false);
+    if (!result.ok) {
+      setErrors((current) => ({ ...current, doc: result.error }));
+      return;
+    }
+    // An upload that is replaced before saving is never on the row; drop it.
+    if (docPath && docPath !== member?.id_document_path) {
+      void createClient().storage.from(MEMBER_DOCUMENT_BUCKET).remove([docPath]);
+    }
+    setErrors((current) => ({ ...current, doc: undefined }));
+    setDocPath(result.path);
+    setDocPicked({ name: file.name, preview: file.type.startsWith("image/") ? URL.createObjectURL(file) : null });
+  };
+
+  // The document is private: open it through a short signed link.
+  const viewDocument = async () => {
+    const tab = window.open("", "_blank");
+    if (tab) tab.opener = null;
+    const { data } = await createClient().storage.from(MEMBER_DOCUMENT_BUCKET).createSignedUrl(docPath, 300);
+    if (data?.signedUrl && tab) tab.location.href = data.signedUrl;
+    else tab?.close();
+  };
 
   const pickPhoto = async (file: File | undefined) => {
     if (!file) return;
@@ -65,13 +107,25 @@ export function MemberProfileForm({
       return;
     }
     setPhoto(result.url);
+    setErrors((current) => ({ ...current, photo: undefined }));
   };
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const found = {
+      photo: photo ? undefined : identity.errPhoto,
+      docType: docType ? undefined : identity.errDocType,
+      doc: docPath ? undefined : identity.errDoc,
+    };
+    setErrors(found);
+    if (found.photo || found.docType || found.doc) {
+      toast.error(found.photo ?? found.docType ?? found.doc);
+      return;
+    }
     const form = new FormData(event.currentTarget);
     form.set("locale", locale);
     form.set("photo_url", photo);
+    form.set("id_document_path", docPath);
     setPending(true);
     const result = await saveMemberProfile(form);
     setPending(false);
@@ -108,7 +162,10 @@ export function MemberProfileForm({
             )}
           </div>
           <div className="space-y-2">
-            <span className="block text-sm font-medium text-ink-800">{t.photo}</span>
+            <span className="flex items-center gap-1.5 text-sm font-medium text-ink-700">
+              {t.photo}
+              <span className="text-danger" aria-hidden="true">*</span>
+            </span>
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
@@ -119,13 +176,13 @@ export function MemberProfileForm({
                 <Camera aria-hidden="true" />
                 {uploading ? t.uploading : photo ? t.photoChange : t.photoAdd}
               </Button>
-              {photo && !uploading && (
-                <Button type="button" variant="ghost" onClick={() => setPhoto("")}>
-                  {t.photoRemove}
-                </Button>
-              )}
             </div>
             <p className="text-xs text-ink-500">{t.photoHelp}</p>
+            {errors.photo && (
+              <p role="alert" className="text-sm text-danger">
+                {errors.photo}
+              </p>
+            )}
             <input
               ref={fileInput}
               type="file"
@@ -194,6 +251,7 @@ export function MemberProfileForm({
         <InvolvementFields
           locale={locale}
           profession={member ? member.profession : prefill?.profession}
+          professionOther={member ? member.profession_other : prefill?.profession_other}
           roles={member ? member.interests : prefill?.roles}
         />
       </section>
@@ -234,9 +292,29 @@ export function MemberProfileForm({
             )}
           </Field>
         </div>
+
+        <div className="space-y-4">
+          <h4 className="flex items-center gap-2 text-sm font-semibold text-ink-900">
+            <IdCard className="size-4 text-brand-700" aria-hidden="true" />
+            {identity.doc}
+          </h4>
+          <IdDocumentPicker
+            locale={locale}
+            type={docType}
+            onType={(value) => {
+              setDocType(value);
+              if (value) setErrors((current) => ({ ...current, docType: undefined }));
+            }}
+            picked={docPicked ?? (docPath ? "stored" : null)}
+            busy={docUploading}
+            onView={docPath ? () => void viewDocument() : undefined}
+            errors={{ type: errors.docType, doc: errors.doc }}
+            onPick={(file) => void pickDocument(file)}
+          />
+        </div>
       </section>
 
-      <Button type="submit" disabled={pending || uploading}>
+      <Button type="submit" disabled={pending || uploading || docUploading}>
         {pending && <Loader2 className="animate-spin" aria-hidden="true" />}
         {pending ? t.saving : member ? t.save : t.create}
       </Button>

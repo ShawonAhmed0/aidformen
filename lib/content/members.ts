@@ -11,6 +11,7 @@ import {
   VERIFY_TOKEN_PATTERN,
   type MemberTag,
   type VerifiedCard,
+  MEMBER_DOCUMENT_BUCKET,
   MEMBER_PAYMENT_BUCKET,
   memberStanding,
   type MemberRow,
@@ -68,6 +69,7 @@ export type MemberPrefill = {
   district?: string;
   blood_group?: string;
   profession?: string;
+  profession_other?: string;
   roles?: string[];
 };
 
@@ -103,6 +105,7 @@ export async function getMyMembership(): Promise<MyMembership | null> {
       district: text("district"),
       blood_group: text("blood_group"),
       profession: text("profession"),
+      profession_other: text("profession_other"),
       roles: Array.isArray(meta.roles) ? meta.roles.filter((r): r is string => typeof r === "string") : undefined,
     },
   };
@@ -300,19 +303,26 @@ export async function getPendingPaymentCount(): Promise<number> {
   return count ?? 0;
 }
 
-export async function getMemberDetail(
-  id: string
-): Promise<{ member: MemberRow; payments: (PaymentRow & { screenshotUrl: string | null })[] } | null> {
+export async function getMemberDetail(id: string): Promise<{
+  member: MemberRow;
+  payments: (PaymentRow & { screenshotUrl: string | null })[];
+  /** One-hour link to the private ID document, for admins. */
+  idDocumentUrl: string | null;
+} | null> {
   const supabase = await createClient();
   const [{ data: member }, { data: payments }] = await Promise.all([
     supabase.from("members").select("*").eq("id", id).maybeSingle(),
     supabase.from("member_payments").select("*").eq("member_id", id).order("created_at", { ascending: false }),
   ]);
   if (!member) return null;
-  return {
-    member: member as MemberRow,
-    payments: await withScreenshotLinks((payments as PaymentRow[] | null) ?? []),
-  };
+  const row = member as MemberRow;
+  const [linked, document] = await Promise.all([
+    withScreenshotLinks((payments as PaymentRow[] | null) ?? []),
+    row.id_document_path
+      ? supabase.storage.from(MEMBER_DOCUMENT_BUCKET).createSignedUrl(row.id_document_path, 3600)
+      : Promise.resolve(null),
+  ]);
+  return { member: row, payments: linked, idDocumentUrl: document?.data?.signedUrl ?? null };
 }
 
 /**

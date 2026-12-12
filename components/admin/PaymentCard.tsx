@@ -23,6 +23,7 @@ const copy = {
     status: { pending: "যাচাই বাকি", approved: "গৃহীত", rejected: "ফেরত" },
     reason: "কারণ",
     checkHint: "স্ক্রিনশটে টাকার পরিমাণ, প্রাপক ও TrxID মিলিয়ে দেখুন।",
+    checkHintNoScreenshot: "নিবন্ধনের সময় দেওয়া পেমেন্ট: অ্যাকাউন্টের লেনদেনে এই TrxID ও টাকার পরিমাণ মিলিয়ে দেখুন।",
   },
   en: {
     months: (n: string) => `${n} ${n === "1" ? "month" : "months"}`,
@@ -39,6 +40,7 @@ const copy = {
     status: { pending: "To check", approved: "Accepted", rejected: "Returned" },
     reason: "Reason",
     checkHint: "Match the amount, recipient and TrxID in the screenshot.",
+    checkHintNoScreenshot: "Paid while registering: find this TrxID and amount in the account's transactions.",
   },
 };
 
@@ -158,7 +160,7 @@ export function PaymentCard({
 
         {payment.status === "pending" && (
           <>
-            <p className="text-xs text-ink-500">{t.checkHint}</p>
+            <p className="text-xs text-ink-500">{payment.screenshot_path ? t.checkHint : t.checkHintNoScreenshot}</p>
             <PaymentReviewActions paymentId={payment.id} />
           </>
         )}

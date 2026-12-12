@@ -1,11 +1,13 @@
 "use client";
 
-import { BriefcaseBusiness } from "lucide-react";
+import { useState } from "react";
+import { BriefcaseBusiness, PenLine } from "lucide-react";
 
 import { membershipCopy } from "@/lib/i18n/membership";
-import { memberRoles, professions } from "@/lib/types/members";
+import { memberRoles, PROFESSION_OTHER_MAX, professions } from "@/lib/types/members";
 import { cn } from "@/lib/utils";
 import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { Select } from "./Select";
 
 /**
@@ -16,24 +18,34 @@ import { Select } from "./Select";
 export function InvolvementFields({
   locale,
   profession,
+  professionOther,
   roles,
   requireProfession = false,
   error,
+  otherError,
 }: {
   locale: "bn" | "en";
   profession?: string | null;
+  professionOther?: string | null;
   roles?: readonly string[] | null;
   requireProfession?: boolean;
   error?: string;
+  otherError?: string;
 }) {
   const t = membershipCopy[locale].involvement;
   const chosen = new Set(roles ?? []);
+  const [current, setCurrent] = useState(profession ?? "");
 
   return (
     <div className="space-y-5">
       <Field label={t.profession} icon={BriefcaseBusiness} required={requireProfession} error={error}>
         {(props) => (
-          <Select {...props} name="profession" defaultValue={profession ?? ""}>
+          <Select
+            {...props}
+            name="profession"
+            defaultValue={profession ?? ""}
+            onChange={(event) => setCurrent(event.target.value)}
+          >
             <option value="">{t.choose}</option>
             {professions.map((p) => (
               <option key={p.id} value={p.id}>
@@ -43,6 +55,22 @@ export function InvolvementFields({
           </Select>
         )}
       </Field>
+
+      {/* "Other" says nothing on its own; the member names it. Unmounted
+          otherwise, so a stale entry is never submitted. */}
+      {current === "other" && (
+        <Field label={t.other} icon={PenLine} helper={t.otherHelp} required error={otherError}>
+          {(props) => (
+            <Input
+              {...props}
+              name="profession_other"
+              maxLength={PROFESSION_OTHER_MAX}
+              autoComplete="organization-title"
+              defaultValue={professionOther ?? ""}
+            />
+          )}
+        </Field>
+      )}
 
       <fieldset>
         <legend className="text-sm font-medium text-ink-800">{t.roles}</legend>

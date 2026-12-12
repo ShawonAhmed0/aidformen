@@ -1,10 +1,18 @@
 "use server";
 
+import { createHash } from "node:crypto";
+import { Resolver } from "node:dns/promises";
+import { headers } from "next/headers";
+
 import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/admin";
 import { contentTags } from "@/lib/content/cache";
+import { emailDomain, emailDomainProblem, isCommonEmailDomain } from "@/lib/members/email-check";
 import {
   bloodGroups,
   districts,
+  isIdDocumentType,
+  MEMBER_DOCUMENT_BUCKET,
   MEMBER_PAYMENT_BUCKET,
   MEMBER_PHOTO_BUCKET,
   isProfession,
@@ -14,6 +22,8 @@ import {
   normalizeNid,
   paidPlans,
   paymentMethods,
+  PROFESSION_OTHER_MAX,
+  TRX_ID_PATTERN,
 } from "@/lib/types/members";
 import {
   type ActionResult,
@@ -62,6 +72,79 @@ function ownPhotoUrl(value: string | null, userId: string, lang: Lang): string |
   return value;
 }
 
+/** Does the address's domain have a mail server? Unsure (timeout, DNS outage) counts as yes. */
+async function domainReceivesMail(domain: string): Promise<boolean> {
+  const resolver = new Resolver({ timeout: 2500, tries: 1 });
+  try {
+    const records = await resolver.resolveMx(domain);
+    // A "null MX" (RFC 7505, e.g. gmail.co) says outright that no mail is accepted.
+    return records.some((record) => record.exchange !== "" && record.exchange !== ".");
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    return !(code === "ENOTFOUND" || code === "ENODATA" || code === "ENONAME");
+  }
+}
+
+/**
+ * Run by the join form before it creates the login, so a refused email or a
+ * number already in use never leaves an account with no profile behind.
+ * Answers with a message per field, or nulls. The phone check tells whether a
+ * number belongs to a member, so it is rate-limited per IP and simply skipped
+ * past the limit (the unique index still refuses the duplicate later).
+ */
+export async function checkJoinDetails(form: FormData): Promise<ActionResult<{ email: string | null; phone: string | null }>> {
+  const lang = langOf(form);
+  const email = ((form.get("email") as string | null) ?? "").trim().toLowerCase();
+  const phone = normalizeBdPhone((form.get("phone") as string | null) ?? "");
+  let emailError: string | null = null;
+  let phoneError: string | null = null;
+
+  const problem = emailDomainProblem(email);
+  if (problem?.kind === "typo") {
+    emailError = say(
+      lang,
+      `ইমেইলটি দেখে নিন — আপনি কি ${problem.suggestion} লিখতে চেয়েছিলেন?`,
+      `Check the email — did you mean ${problem.suggestion}?`
+    );
+  } else if (problem?.kind === "disposable") {
+    emailError = say(
+      lang,
+      "অস্থায়ী ইমেইল ঠিকানা চলবে না। আপনার নিয়মিত ইমেইল দিন।",
+      "Temporary email addresses can't be used. Please use your regular email."
+    );
+  } else if (email && !isCommonEmailDomain(emailDomain(email)) && !(await domainReceivesMail(emailDomain(email)))) {
+    emailError = say(
+      lang,
+      "এই ইমেইল ঠিকানায় মেইল যায় না। বানান ঠিক আছে কি না দেখে নিন।",
+      "This email address can't receive mail. Please check it for typos."
+    );
+  }
+
+  const service = createServiceClient();
+  if (phone && service) {
+    const list = await headers();
+    const ip = list.get("x-forwarded-for")?.split(",")[0].trim() || list.get("x-real-ip") || "unknown";
+    const { data: allowed } = await service.rpc("chat_rate_allow", {
+      p_key: createHash("sha256").update(`aidformen:join-check:${ip}`).digest("hex"),
+      p_limit: 30,
+      p_window_seconds: 600,
+    });
+    if (allowed !== false) {
+      const { data: taken, error } = await service.rpc("member_phone_taken", { p_phone: phone });
+      if (error) console.warn("[members] phone check:", error.code, error.message);
+      if (taken === true) {
+        phoneError = say(
+          lang,
+          "এই মোবাইল নম্বরে আগেই একজন সদস্য নিবন্ধন করেছেন। লগইন করুন, অথবা অন্য নম্বর দিন।",
+          "A member is already registered with this mobile number. Log in, or use another number."
+        );
+      }
+    }
+  }
+
+  return ok({ email: emailError, phone: phoneError });
+}
+
 /** Creates the signed-in visitor's member profile, or updates it. */
 export async function saveMemberProfile(form: FormData): Promise<ActionResult> {
   const lang = langOf(form);
@@ -84,9 +167,36 @@ export async function saveMemberProfile(form: FormData): Promise<ActionResult> {
       return fail(say(lang, "NID নম্বর ১০, ১৩ বা ১৭ অঙ্কের হয়।", "An NID number has 10, 13 or 17 digits."));
     }
 
+    // Required for every profile: the photo goes on the card, and the ID
+    // document is how the foundation checks who a member is.
+    const photoUrl = ownPhotoUrl((form.get("photo_url") as string | null)?.trim() || null, user.id, lang);
+    if (!photoUrl) return fail(say(lang, "আপনার ছবি যোগ করুন।", "Add your photo."));
+    const idType = (form.get("id_document_type") as string | null) ?? "";
+    if (!isIdDocumentType(idType)) {
+      return fail(say(lang, "পরিচয়ের প্রমাণের ধরন বেছে নিন।", "Choose the type of document."));
+    }
+    const idPath = (form.get("id_document_path") as string | null)?.trim() ?? "";
+    if (!idPath.startsWith(`${user.id}/`)) {
+      return fail(
+        say(
+          lang,
+          "পরিচয়ের প্রমাণের ছবি যোগ করুন (NID, পাসপোর্ট বা জন্ম নিবন্ধন)।",
+          "Add a photo of your ID (NID, passport or birth certificate)."
+        )
+      );
+    }
+
     const district = (form.get("district") as string | null) ?? "";
     const bloodGroup = (form.get("blood_group") as string | null) ?? "";
     const profession = (form.get("profession") as string | null) ?? "";
+    const professionOther =
+      profession === "other" ? ((form.get("profession_other") as string | null) ?? "").trim() : "";
+    if (profession === "other" && !professionOther) {
+      return fail(say(lang, "আপনার পেশা লিখুন।", "Write your profession."));
+    }
+    if (professionOther.length > PROFESSION_OTHER_MAX) {
+      return fail(say(lang, "পেশার নাম অনেক বড়।", "The profession is too long."));
+    }
     const knownRoles = new Set<string>(memberRoles.map((r) => r.id));
 
     const fields = {
@@ -96,24 +206,37 @@ export async function saveMemberProfile(form: FormData): Promise<ActionResult> {
       district: districts.some((d) => d.id === district) ? district : null,
       blood_group: (bloodGroups as readonly string[]).includes(bloodGroup) ? bloodGroup : null,
       profession: isProfession(profession) ? profession : null,
+      // Cleared when the member moves off "Other".
+      profession_other: professionOther || null,
       interests: form
         .getAll("roles")
         .map(String)
         .filter((id, index, all) => knownRoles.has(id) && all.indexOf(id) === index),
       nid,
       address: optionalText(form, "address", 500),
-      photo_url: ownPhotoUrl((form.get("photo_url") as string | null)?.trim() || null, user.id, lang),
+      photo_url: photoUrl,
+      id_document_type: idType,
+      id_document_path: idPath,
     };
 
     const { data: existing } = await supabase
       .from("members")
-      .select("photo_url")
+      .select("photo_url, id_document_path")
       .eq("id", user.id)
       .maybeSingle();
 
     const { error } = existing
       ? await supabase.from("members").update(fields).eq("id", user.id)
       : await supabase.from("members").insert({ id: user.id, ...fields });
+    if (error?.code === "23505" && error.message.includes("phone")) {
+      return fail(
+        say(
+          lang,
+          "এই মোবাইল নম্বরে আগেই একজন সদস্য নিবন্ধন করেছেন। অন্য নম্বর দিন।",
+          "A member is already registered with this mobile number. Please use another number."
+        )
+      );
+    }
     if (error) {
       console.error("[members] save profile:", error.message);
       return fail(say(lang, "প্রোফাইল সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।", "Could not save your profile. Please try again."));
@@ -127,6 +250,10 @@ export async function saveMemberProfile(form: FormData): Promise<ActionResult> {
       if (path?.startsWith(`${user.id}/`)) {
         await supabase.storage.from(MEMBER_PHOTO_BUCKET).remove([path]);
       }
+    }
+    const oldDocument = existing?.id_document_path as string | null | undefined;
+    if (oldDocument && oldDocument !== idPath && oldDocument.startsWith(`${user.id}/`)) {
+      await supabase.storage.from(MEMBER_DOCUMENT_BUCKET).remove([oldDocument]);
     }
 
     return ok();
@@ -155,6 +282,9 @@ export async function submitMemberPayment(form: FormData): Promise<ActionResult>
     const amount = intField(form, "amount", 0);
     const trxId = ((form.get("trx_id") as string | null) ?? "").trim().replace(/\s+/g, "");
     const screenshot = ((form.get("screenshot_path") as string | null) ?? "").trim();
+    // At registration the member gives the TrxID only; the account page's
+    // payment form still asks for a screenshot as well.
+    const atJoin = form.get("context") === "join";
 
     if (plan === "general" && (months < 1 || months > 12)) {
       return fail(say(lang, "কত মাসের ফি দিচ্ছেন তা বেছে নিন।", "Choose how many months you are paying for."));
@@ -162,10 +292,10 @@ export async function submitMemberPayment(form: FormData): Promise<ActionResult>
     if (plan === "lifetime" && amount < 1) {
       return fail(say(lang, "অনুদানের পরিমাণ লিখুন।", "Enter the amount you donated."));
     }
-    if (!/^[A-Za-z0-9-]{4,40}$/.test(trxId)) {
+    if (!TRX_ID_PATTERN.test(trxId)) {
       return fail(say(lang, "সঠিক ট্রানজেকশন আইডি দিন।", "Enter the transaction ID exactly as shown."));
     }
-    if (!screenshot || !screenshot.startsWith(`${user.id}/`)) {
+    if (screenshot ? !screenshot.startsWith(`${user.id}/`) : !atJoin) {
       return fail(say(lang, "পেমেন্টের স্ক্রিনশট যোগ করুন।", "Add a screenshot of the payment."));
     }
 
@@ -176,7 +306,7 @@ export async function submitMemberPayment(form: FormData): Promise<ActionResult>
       p_method: enumField(form, "method", paymentMethods, "other"),
       p_paid_from: optionalText(form, "paid_from", 40),
       p_trx_id: trxId,
-      p_screenshot_path: screenshot,
+      p_screenshot_path: screenshot || null,
     });
 
     if (error) {

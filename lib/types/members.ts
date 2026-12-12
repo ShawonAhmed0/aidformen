@@ -134,10 +134,18 @@ export function isProfession(id: string | null | undefined): id is ProfessionId 
   return professions.some((p) => p.id === id);
 }
 
-export function professionLabel(id: string | null | undefined, locale: "bn" | "en"): string | null {
+/** With "Other", what the member wrote follows the label: "Other: Teacher". */
+export function professionLabel(
+  id: string | null | undefined,
+  locale: "bn" | "en",
+  other?: string | null
+): string | null {
   if (!id) return null;
-  return professions.find((p) => p.id === id)?.[locale] ?? id;
+  const label = professions.find((p) => p.id === id)?.[locale] ?? id;
+  return id === "other" && other ? `${label}: ${other}` : label;
 }
+
+export const PROFESSION_OTHER_MAX = 80;
 
 /**
  * How a member would like to be involved (several may be chosen). Stored in
@@ -260,11 +268,17 @@ export type MemberRow = {
   district: string | null;
   blood_group: string | null;
   profession: string | null;
+  /** Typed by the member when `profession` is "other" (migration 0029). */
+  profession_other: string | null;
   /** The chosen member roles (memberRoles ids); the column predates the list. */
   interests: string[] | null;
   nid: string | null;
   address: string | null;
   photo_url: string | null;
+  /** Which document the uploaded identity photo is (migration 0028). */
+  id_document_type: IdDocumentType | null;
+  /** Path in the private member-documents bucket; opened by signed link. */
+  id_document_path: string | null;
   plan: MemberPlan;
   expires_at: string | null;
   member_no: number | null;
@@ -376,3 +390,20 @@ export function generalPlanAmount(
 /** Paths under each member's own folder, which the storage policies check. */
 export const MEMBER_PHOTO_BUCKET = "member-photos";
 export const MEMBER_PAYMENT_BUCKET = "member-payments";
+/** Identity documents: private, never on the card, never exported. */
+export const MEMBER_DOCUMENT_BUCKET = "member-documents";
+
+export const idDocumentTypes = ["nid", "passport", "birth_certificate"] as const;
+export type IdDocumentType = (typeof idDocumentTypes)[number];
+
+export const idDocumentLabels: Record<IdDocumentType, { bn: string; en: string }> = {
+  nid: { bn: "জাতীয় পরিচয়পত্র (NID)", en: "National ID (NID)" },
+  passport: { bn: "পাসপোর্ট", en: "Passport" },
+  birth_certificate: { bn: "জন্ম নিবন্ধন সনদ", en: "Birth certificate" },
+};
+
+export const isIdDocumentType = (value: string): value is IdDocumentType =>
+  (idDocumentTypes as readonly string[]).includes(value);
+
+/** bKash and other apps print 8–12 letters and digits; the database allows 4–40. */
+export const TRX_ID_PATTERN = /^[A-Za-z0-9-]{4,40}$/;
