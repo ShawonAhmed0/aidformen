@@ -9,6 +9,23 @@
  * future feature framing stored links shares this one allowlist instead of
  * growing a second copy that can drift apart.
  */
+export type VideoPlatform = "youtube" | "facebook";
+
+const facebookHosts = new Set(["facebook.com", "m.facebook.com", "web.facebook.com", "fb.watch"]);
+
+/** Which site a link points at, by host alone; null for anything else. */
+export function videoPlatform(raw: string): VideoPlatform | null {
+  let host: string;
+  try {
+    host = new URL(raw).hostname.replace(/^www\./, "");
+  } catch {
+    return null;
+  }
+  if (host === "youtu.be" || host === "youtube.com" || host === "m.youtube.com") return "youtube";
+  if (facebookHosts.has(host)) return "facebook";
+  return null;
+}
+
 export function toEmbedUrl(raw: string): string | null {
   let url: URL;
   try {
@@ -38,7 +55,10 @@ export function toEmbedUrl(raw: string): string | null {
     if (url.pathname.startsWith("/embed/")) return url.toString();
   }
 
-  if (host === "facebook.com" || host === "fb.watch") {
+  if (facebookHosts.has(host)) {
+    // Links copied on a phone are often m. or web.facebook.com; the player
+    // wants the desktop address of the same video.
+    if (host !== "fb.watch") url.hostname = "www.facebook.com";
     return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(
       url.toString()
     )}&show_text=false`;
