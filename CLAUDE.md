@@ -136,8 +136,18 @@ proxy.ts                locale detection/redirect + admin auth gate
 - **The content type decides the section** (`sectionForContentType` in
   `lib/types/archive.ts`). The stored `section` column is written from it and
   never trusted on read; the old ids are kept so no CHECK constraint changes.
-- Admin mirrors the split: `/admin/archive` is the Media Center and
-  `/admin/research` is Research & Case Studies (`ArchiveSectionAdmin`).
+- Admin edits both on **one page**, `/admin/archive` (`ArchivePostsAdmin`):
+  a section filter on the list (`?section=media|research` opens on one), and
+  a Media Center / Research switch at the top of the post form that only
+  changes the content type (switching back restores the post's old type).
+  Every field shows for both sections, sources and the journalists' media
+  kit included, and the public page shows the media kit on either.
+  `/admin/research` redirects to `?section=research`.
+- **Category is a fixed list** (`archiveCategories` in `lib/types/archive.ts`,
+  the client's 16 topics), picked from a dropdown under the post type. It is
+  still stored as text in `category` / `category_en`, so the public cards and
+  filter needed no change; a post's pre-list category stays as an "(earlier)"
+  option until someone picks another.
 - Both routes render `ArchiveSectionPage`; detail pages live at
   `/news/[slug]` and `/research/[slug]` (one implementation, canonical follows
   the entry's section). Kind, category, year and text filters run client-side.
@@ -149,8 +159,10 @@ proxy.ts                locale detection/redirect + admin auth gate
 - `resolveArchiveEntry()` in `lib/types/archive.ts` applies the locale on the
   server so the filter component only ever sees display strings.
 - An external video link is framed **only** if `toEmbedUrl` (`lib/embed.ts`)
-  recognises the host — YouTube and Facebook. Anything
-  else is offered as a link out instead of an iframe.
+  recognises the host — YouTube and Facebook (incl. m./web.facebook.com,
+  rewritten to www). Anything else is offered as a link out instead of an
+  iframe. The post editor's YouTube/Facebook menu beside each video link is
+  not stored: `videoPlatform()` reads it back from the link.
 - The homepage "Our recent work" section and the `activities` table are gone;
   migration 0019 drops the table. Recent work is published as archive entries.
 
@@ -277,10 +289,11 @@ Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
 
 ### Joining: photo, proof of identity, bKash (migration 0028)
 
-- Every profile needs a card photo and a **proof of identity** (NID,
-  passport or birth certificate: `id_document_type` + `id_document_path`).
-  `saveMemberProfile` refuses a profile without both; the profile form asks
-  for them too, since it is where a failed sign-up finishes.
+- Every profile needs a card photo. A **proof of identity** (NID, passport
+  or birth certificate: `id_document_type` + `id_document_path`) is
+  **optional** (the client turned the requirement off); one that is given
+  needs its type. `saveMemberProfile` refuses a profile without a photo; the
+  profile form asks for it too, since it is where a failed sign-up finishes.
 - The document lives in the private `member-documents` bucket under
   `<uid>/…`, opened by signed link (admin member page, the member's own
   "View"). A CHECK keeps the stored path in the member's own folder. Never

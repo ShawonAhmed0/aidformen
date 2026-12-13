@@ -518,7 +518,7 @@ export default async function NewsDetailPage({ params }: Props) {
                 />
               )}
 
-              {hasMediaKit && item.section === "press_media" && (
+              {hasMediaKit && (
                 <section
                   aria-labelledby="media-kit-heading"
                   className="rounded-2xl border border-brand-200 bg-brand-50 p-6 sm:p-8"

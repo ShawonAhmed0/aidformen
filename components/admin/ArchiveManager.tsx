@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
     ArrowLeft,
+    BookOpen,
     CalendarDays,
     ChevronDown,
     Eye,
@@ -12,6 +13,7 @@ import {
     ImageOff,
     Loader2,
     Music2,
+    Newspaper,
     Pencil,
     Plus,
     Search,
@@ -36,6 +38,8 @@ import {
     MAX_ARCHIVE_PHOTOS,
     MAX_ARCHIVE_REFERENCE_PHOTOS,
     MAX_ARCHIVE_SOURCES,
+    archiveCategories,
+    archiveSections,
     sectionForContentType,
     subsectionForContentType,
     subsectionsBySection,
@@ -68,6 +72,15 @@ const copy = {
             press_media: "মিডিয়া সেন্টার",
             news_archive: "গবেষণা ও কেস স্টাডি",
         },
+        sectionHints: {
+            press_media: "খবর ও ইভেন্ট, প্রেস রিলিজ, মিডিয়া কভারেজ",
+            news_archive: "কেস স্টাডি, পরিসংখ্যান ও গবেষণা প্রতিবেদন",
+        },
+        sectionLabel: "কোথায় প্রকাশ হবে?",
+        sectionHelp: "পোস্টটি সাইটের কোন পাতায় দেখাবে। পরে বদলালেও পোস্টের সব তথ্য থেকে যাবে।",
+        sectionFilter: "বিভাগ",
+        statusFilter: "অবস্থা",
+        allSections: "সব বিভাগ",
         types: {
             news_events: "নিউজ ও ইভেন্ট",
             press_release: "প্রেস রিলিজ",
@@ -123,10 +136,11 @@ const copy = {
         addSource: "আরেকটি উৎস যোগ করুন",
         removeSource: "সরান",
         more: "আরও অপশন",
-        moreHint: "ক্যাটাগরি, সংযুক্ত নথি ও সাংবাদিকদের জন্য ফাইল",
+        moreHint: "সংযুক্ত নথি ও সাংবাদিকদের জন্য ফাইল",
         category: "ক্যাটাগরি (ঐচ্ছিক)",
-        categoryPlaceholder: "যেমন: সংবাদ সম্মেলন",
-        categoryHelp: "সাইটে ক্যাটাগরি অনুযায়ী ফিল্টার করতে ব্যবহার হয়।",
+        categoryNone: "কোনো ক্যাটাগরি নয়",
+        categoryOld: "(আগের)",
+        categoryHelp: "পোস্টটি কোন বিষয়ের। সাইটে ক্যাটাগরি অনুযায়ী ফিল্টার করা যায়; বাংলা ও ইংরেজি নাম দুটোই নিজে থেকে বসে যায়।",
         mediaKit: "সাংবাদিকদের জন্য ফাইল (Drive/Cloud লিঙ্ক)",
         pressFile: "প্রেস রিলিজ PDF/Doc লিঙ্ক",
         pressUpload: "অথবা প্রেস রিলিজ PDF আপলোড করুন",
@@ -156,6 +170,15 @@ const copy = {
             press_media: "Media Center",
             news_archive: "Research & Case Studies",
         },
+        sectionHints: {
+            press_media: "News & events, press releases, media coverage",
+            news_archive: "Case studies, statistics and research reports",
+        },
+        sectionLabel: "Where is it published?",
+        sectionHelp: "Which page of the site shows the post. Switching later keeps everything you've entered.",
+        sectionFilter: "Section",
+        statusFilter: "Status",
+        allSections: "All sections",
         types: {
             news_events: "News & Events",
             press_release: "Press Release",
@@ -210,10 +233,11 @@ const copy = {
         addSource: "Add another source",
         removeSource: "Remove",
         more: "More options",
-        moreHint: "Category, attached documents and files for journalists",
+        moreHint: "Attached documents and files for journalists",
         category: "Category (optional)",
-        categoryPlaceholder: "e.g. Press conference",
-        categoryHelp: "Used for the category filter on the site.",
+        categoryNone: "No category",
+        categoryOld: "(earlier)",
+        categoryHelp: "What the post is about. Visitors can filter by it on the site; the Bengali and English names are filled in for you.",
         mediaKit: "Files for journalists (Drive/Cloud links)",
         pressFile: "Press release PDF/Doc link",
         pressUpload: "Or upload the press release PDF",
@@ -531,10 +555,12 @@ function toFormData(d: Draft, slug: string, publish: boolean): FormData {
 
 export function ArchiveManager({
     entries,
-    section,
+    initialSection,
 }: {
+    /** Every post, from both public sections. */
     entries: ArchiveEntry[];
-    section: ArchiveSection;
+    /** The section the list opens on (from ?section=), or both. */
+    initialSection: ArchiveSection | null;
 }) {
     const router = useRouter();
     const locale = useAdminLocale();
@@ -545,10 +571,12 @@ export function ArchiveManager({
     const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
     const [query, setQuery] = useState("");
     const [status, setStatus] = useState<StatusFilter>("all");
+    const [sectionShown, setSectionShown] = useState<ArchiveSection | "all">(initialSection ?? "all");
 
     const rows = useMemo(() => {
         const needle = query.trim().toLowerCase();
         return entries
+            .filter((entry) => sectionShown === "all" || sectionForContentType[entry.content_type] === sectionShown)
             .filter((entry) =>
                 status === "all"
                     ? true
@@ -563,7 +591,7 @@ export function ArchiveManager({
             )
             // Newest first, matching the order visitors see; undated drafts lead.
             .sort((a, b) => (b.event_date ?? "9999").localeCompare(a.event_date ?? "9999"));
-    }, [entries, query, status]);
+    }, [entries, query, status, sectionShown]);
 
     const patch = (changes: Partial<Draft>) =>
         setDraft((d) => (d ? { ...d, ...changes } : d));
@@ -678,7 +706,6 @@ export function ArchiveManager({
             <PostForm
                 draft={draft}
                 patch={patch}
-                section={section}
                 pending={pending}
                 translating={translating}
                 t={t}
@@ -688,19 +715,36 @@ export function ArchiveManager({
         );
     }
 
+    // Status counts follow the section shown; section counts cover everything.
+    const shown = entries.filter(
+        (entry) => sectionShown === "all" || sectionForContentType[entry.content_type] === sectionShown
+    );
     const filters: { value: StatusFilter; label: string; count: number }[] = [
-        { value: "all", label: t.filterAll, count: entries.length },
+        { value: "all", label: t.filterAll, count: shown.length },
         {
             value: "published",
             label: t.filterPublished,
-            count: entries.filter((entry) => entry.is_published).length,
+            count: shown.filter((entry) => entry.is_published).length,
         },
         {
             value: "drafts",
             label: t.filterDrafts,
-            count: entries.filter((entry) => !entry.is_published).length,
+            count: shown.filter((entry) => !entry.is_published).length,
         },
     ];
+    const sectionFilters: { value: ArchiveSection | "all"; label: string; count: number }[] = [
+        { value: "all", label: t.allSections, count: entries.length },
+        ...archiveSections.map((value) => ({
+            value,
+            label: t.sections[value],
+            count: entries.filter((entry) => sectionForContentType[entry.content_type] === value).length,
+        })),
+    ];
+    const segment = (selected: boolean) =>
+        cn(
+            "inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-ui",
+            selected ? "bg-surface text-brand-800 shadow-xs" : "text-ink-600 hover:text-ink-900"
+        );
     const dateFormat = new Intl.DateTimeFormat(locale === "bn" ? "bn-BD" : "en-GB", {
         dateStyle: "medium",
     });
@@ -708,10 +752,13 @@ export function ArchiveManager({
     return (
         <div className="rounded-xl border border-ink-200 bg-surface p-5 shadow-xs sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
-                <h2 className="text-base font-semibold text-ink-900">
-                    {t.sections[section]} — {t.posts}
-                </h2>
-                <Button type="button" onClick={() => setDraft(emptyDraft(section))} disabled={pending}>
+                <h2 className="text-base font-semibold text-ink-900">{t.posts}</h2>
+                <Button
+                    type="button"
+                    // A new post starts in the section being looked at.
+                    onClick={() => setDraft(emptyDraft(sectionShown === "all" ? "press_media" : sectionShown))}
+                    disabled={pending}
+                >
                     <Plus aria-hidden="true" />
                     {t.newPost}
                 </Button>
@@ -719,19 +766,37 @@ export function ArchiveManager({
 
             {entries.length > 0 && (
                 <div className="mt-5 flex flex-wrap items-center gap-3">
-                    <div className="flex gap-1 rounded-lg bg-surface-sunken p-1">
+                    <div
+                        role="group"
+                        aria-label={t.sectionFilter}
+                        className="flex max-w-full flex-wrap gap-1 rounded-lg bg-surface-sunken p-1"
+                    >
+                        {sectionFilters.map((filter) => (
+                            <button
+                                key={filter.value}
+                                type="button"
+                                aria-pressed={sectionShown === filter.value}
+                                onClick={() => setSectionShown(filter.value)}
+                                className={segment(sectionShown === filter.value)}
+                            >
+                                {filter.label}
+                                <span className="text-xs text-ink-500 tabular-nums">{filter.count}</span>
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            )}
+
+            {entries.length > 0 && (
+                <div className="mt-3 flex flex-wrap items-center gap-3">
+                    <div role="group" aria-label={t.statusFilter} className="flex gap-1 rounded-lg bg-surface-sunken p-1">
                         {filters.map((filter) => (
                             <button
                                 key={filter.value}
                                 type="button"
                                 aria-pressed={status === filter.value}
                                 onClick={() => setStatus(filter.value)}
-                                className={cn(
-                                    "inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-ui",
-                                    status === filter.value
-                                        ? "bg-surface text-brand-800 shadow-xs"
-                                        : "text-ink-600 hover:text-ink-900"
-                                )}
+                                className={segment(status === filter.value)}
                             >
                                 {filter.label}
                                 <span className="text-xs text-ink-500 tabular-nums">
@@ -793,6 +858,8 @@ export function ArchiveManager({
                                             {entry.is_published ? t.published : t.draft}
                                         </Badge>
                                         <span className="font-medium text-brand-700">
+                                            {sectionShown === "all" &&
+                                                `${t.sections[sectionForContentType[entry.content_type]]} · `}
                                             {t.types[subsectionForContentType(entry.content_type)]}
                                         </span>
                                         {entry.event_date && (
@@ -937,7 +1004,6 @@ function LinkField({
 function PostForm({
     draft,
     patch,
-    section,
     pending,
     translating,
     t,
@@ -946,7 +1012,6 @@ function PostForm({
 }: {
     draft: Draft;
     patch: (changes: Partial<Draft>) => void;
-    section: ArchiveSection;
     pending: boolean;
     translating: boolean;
     t: Copy;
@@ -954,18 +1019,32 @@ function PostForm({
     onSave: (publish: boolean, fillEnglish: boolean) => void;
 }) {
     const [fillEnglish, setFillEnglish] = useState(true);
+    const locale = useAdminLocale();
     const active = subsectionForContentType(draft.content_type);
-    // Every Media Center type gets the same boxes, sources up front included;
-    // Research keeps them under "More options".
-    const sourcesUpFront = section === "press_media";
+    // The section is the content type's, never stored on its own; the switch
+    // below only changes the type. Every field shows for both sections, and
+    // switching hides nothing and clears nothing.
+    const section = sectionForContentType[draft.content_type];
+    // Switching back restores the type the post had there, so an event
+    // doesn't come back as plain news.
+    const [typeIn, setTypeIn] = useState<Partial<Record<ArchiveSection, ArchiveContentType>>>(() => ({
+        [section]: draft.content_type,
+    }));
+    const chooseSection = (next: ArchiveSection) => {
+        if (next === section) return;
+        setTypeIn((current) => ({ ...current, [section]: draft.content_type }));
+        patch({ content_type: typeIn[next] ?? typeForSubsection[subsectionsBySection[next][0]] });
+    };
+    // A category from before the fixed list stays on the post, shown as its
+    // own option, until the editor picks another.
+    const listed = archiveCategories.findIndex((option) => option.bn === draft.category.trim());
+    const categoryValue = listed >= 0 ? String(listed) : draft.category.trim() ? "earlier" : "";
     // Open the extras when an older post already has something in them.
     const moreInUse = Boolean(
-        draft.category ||
-            draft.attachments.length ||
+        draft.attachments.length ||
             draft.press_release_url ||
             draft.hd_photos_url ||
-            draft.raw_video_url ||
-            (!sourcesUpFront && draft.sources.some((source) => source.name || source.url))
+            draft.raw_video_url
     );
 
     const setSource = (index: number, changes: Partial<SourceDraft>) =>
@@ -1045,6 +1124,45 @@ function PostForm({
                 </h2>
             </div>
 
+            <Card title={t.sectionLabel} hint={t.sectionHelp}>
+                <div role="group" aria-label={t.sectionLabel} className="grid gap-2 sm:grid-cols-2">
+                    {archiveSections.map((option) => {
+                        const selected = option === section;
+                        const Icon = option === "press_media" ? Newspaper : BookOpen;
+                        return (
+                            <button
+                                key={option}
+                                type="button"
+                                aria-pressed={selected}
+                                onClick={() => chooseSection(option)}
+                                className={cn(
+                                    "flex min-h-11 items-start gap-3 rounded-xl border p-4 text-left transition-ui",
+                                    selected
+                                        ? "border-brand-800 bg-brand-50 ring-1 ring-brand-800"
+                                        : "border-ink-300 bg-surface hover:border-brand-400"
+                                )}
+                            >
+                                <Icon
+                                    className={cn("mt-0.5 size-5 shrink-0", selected ? "text-brand-800" : "text-ink-500")}
+                                    aria-hidden="true"
+                                />
+                                <span className="min-w-0">
+                                    <span
+                                        className={cn(
+                                            "block text-sm font-semibold",
+                                            selected ? "text-brand-900" : "text-ink-800"
+                                        )}
+                                    >
+                                        {t.sections[option]}
+                                    </span>
+                                    <span className="mt-0.5 block text-xs text-ink-500">{t.sectionHints[option]}</span>
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
+            </Card>
+
             <Card title={t.typeLabel}>
                 <div className="flex flex-wrap gap-2">
                     {subsectionsBySection[section].map((option) => {
@@ -1073,6 +1191,33 @@ function PostForm({
                         );
                     })}
                 </div>
+                <Field label={t.category} helper={t.categoryHelp}>
+                    {(props) => (
+                        <select
+                            {...props}
+                            value={categoryValue}
+                            onChange={(event) => {
+                                const value = event.target.value;
+                                if (value === "earlier") return;
+                                const picked = value ? archiveCategories[Number(value)] : null;
+                                patch({ category: picked?.bn ?? "", category_en: picked?.en ?? "" });
+                            }}
+                            className="h-11 w-full min-w-0 rounded-lg border border-input bg-surface px-3 text-base text-foreground transition-ui outline-none hover:border-ink-400 focus:border-brand-600"
+                        >
+                            <option value="">{t.categoryNone}</option>
+                            {archiveCategories.map((option, index) => (
+                                <option key={option.bn} value={index}>
+                                    {locale === "en" ? option.en : option.bn}
+                                </option>
+                            ))}
+                            {categoryValue === "earlier" && (
+                                <option value="earlier">
+                                    {(locale === "en" && draft.category_en) || draft.category} {t.categoryOld}
+                                </option>
+                            )}
+                        </select>
+                    )}
+                </Field>
             </Card>
 
             <Card title={t.basics}>
@@ -1132,11 +1277,9 @@ function PostForm({
                 />
             </Card>
 
-            {sourcesUpFront && (
-                <Card title={t.source} hint={t.sourceHint}>
-                    {sourceFields}
-                </Card>
-            )}
+            <Card title={t.source} hint={t.sourceHint}>
+                {sourceFields}
+            </Card>
 
             <Card title={t.media} hint={t.mediaHint}>
                 <ArchiveGalleryEditor
@@ -1196,27 +1339,7 @@ function PostForm({
                 </summary>
 
                 <div className="space-y-6 border-t border-ink-200 p-5 sm:p-6">
-                    <BilingualField
-                        label={t.category}
-                        value={draft.category}
-                        onChange={(v) => patch({ category: v })}
-                        valueEn={draft.category_en}
-                        onChangeEn={(v) => patch({ category_en: v })}
-                        placeholder={t.categoryPlaceholder}
-                        helper={t.categoryHelp}
-                    />
-
-                    {!sourcesUpFront && (
-                        <div className="space-y-5 border-t border-ink-200 pt-6">
-                            <div>
-                                <h4 className="text-sm font-semibold text-ink-900">{t.source}</h4>
-                                <p className="mt-1 text-sm text-ink-500">{t.sourceHint}</p>
-                            </div>
-                            {sourceFields}
-                        </div>
-                    )}
-
-                    <div className="border-t border-ink-200 pt-6">
+                    <div>
                         <ArchiveAttachmentsEditor
                             attachments={draft.attachments}
                             onChange={(attachments) => patch({ attachments })}
@@ -1224,38 +1347,36 @@ function PostForm({
                         />
                     </div>
 
-                    {section === "press_media" && (
-                        <div className="space-y-5 border-t border-ink-200 pt-6">
-                            <h4 className="text-sm font-semibold text-ink-900">{t.mediaKit}</h4>
-                            <div className="grid gap-5 sm:grid-cols-2">
-                                <LinkField
-                                    label={t.pressFile}
-                                    value={draft.press_release_url}
-                                    onChange={(value) => patch({ press_release_url: value })}
-                                    placeholder="https://drive.google.com/…"
-                                    helper={t.httpsHelp}
-                                />
-                                <LinkField
-                                    label={t.hdPhotos}
-                                    value={draft.hd_photos_url}
-                                    onChange={(value) => patch({ hd_photos_url: value })}
-                                    placeholder="https://drive.google.com/…"
-                                />
-                                <LinkField
-                                    label={t.rawVideo}
-                                    value={draft.raw_video_url}
-                                    onChange={(value) => patch({ raw_video_url: value })}
-                                    placeholder="https://drive.google.com/…"
-                                />
-                            </div>
-                            <DocumentPicker
-                                label={t.pressUpload}
-                                value={draft.press_release_url || null}
-                                onChange={(url) => patch({ press_release_url: url ?? "" })}
-                                folder="documents"
+                    <div className="space-y-5 border-t border-ink-200 pt-6">
+                        <h4 className="text-sm font-semibold text-ink-900">{t.mediaKit}</h4>
+                        <div className="grid gap-5 sm:grid-cols-2">
+                            <LinkField
+                                label={t.pressFile}
+                                value={draft.press_release_url}
+                                onChange={(value) => patch({ press_release_url: value })}
+                                placeholder="https://drive.google.com/…"
+                                helper={t.httpsHelp}
+                            />
+                            <LinkField
+                                label={t.hdPhotos}
+                                value={draft.hd_photos_url}
+                                onChange={(value) => patch({ hd_photos_url: value })}
+                                placeholder="https://drive.google.com/…"
+                            />
+                            <LinkField
+                                label={t.rawVideo}
+                                value={draft.raw_video_url}
+                                onChange={(value) => patch({ raw_video_url: value })}
+                                placeholder="https://drive.google.com/…"
                             />
                         </div>
-                    )}
+                        <DocumentPicker
+                            label={t.pressUpload}
+                            value={draft.press_release_url || null}
+                            onChange={(url) => patch({ press_release_url: url ?? "" })}
+                            folder="documents"
+                        />
+                    </div>
                 </div>
             </details>
 

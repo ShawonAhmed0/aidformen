@@ -103,6 +103,31 @@ export function archiveEntryHref(
   return `/${locale}/${archiveSectionPath(item.section)}/${item.slug}`;
 }
 
+/**
+ * The foundation's topic list for posts, in the client's order. Stored as
+ * display text in category / category_en, which the public cards and the
+ * category filter already read, so a post saved before the list keeps its
+ * own category until an editor picks another.
+ */
+export const archiveCategories = [
+  { bn: "পুরুষ শিশুর অধিকার ও বৈষম্য", en: "Boys' rights and discrimination" },
+  { bn: "অপহরণ মামলা ও ধর্ষণ", en: "Abduction cases and rape" },
+  { bn: "বিয়ের প্রলোভনে ধর্ষণ", en: "Rape on a promise of marriage" },
+  { bn: "কাবিন বাণিজ্য ও দেনমোহর", en: "Kabin trade and dower" },
+  { bn: "যৌতুক মামলা", en: "Dowry cases" },
+  { bn: "নারী নির্যাতন মামলা", en: "Violence against women cases" },
+  { bn: "পরকীয়া", en: "Extramarital affairs" },
+  { bn: "পারিবারিক সহিংসতা আইন", en: "Domestic violence law" },
+  { bn: "পুরুষ হত্যা", en: "Killing of men" },
+  { bn: "লিঙ্গকর্তন", en: "Genital mutilation" },
+  { bn: "সন্তানের কাস্টডি ও পারিবারিক কলহ", en: "Child custody and family disputes" },
+  { bn: "ব্ল্যাকমেইলিং ও হানি ট্র্যাপ", en: "Blackmail and honey traps" },
+  { bn: "মানসিক নির্যাতন", en: "Psychological abuse" },
+  { bn: "আইনি হয়রানি ও অন্যান্য", en: "Legal harassment and other" },
+  { bn: "কর্মক্ষেত্রে সুযোগ ও দায়িত্বের বৈষম্য", en: "Unequal opportunities and duties at work" },
+  { bn: "মিডিয়ায় নেতিবাচক উপস্থাপন ও পাবলিক পারসেপশন", en: "Negative media portrayal and public perception" },
+] as const;
+
 export const archiveEventStatuses = ["upcoming", "completed"] as const;
 export type ArchiveEventStatus = (typeof archiveEventStatuses)[number];
 

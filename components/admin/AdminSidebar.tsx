@@ -11,7 +11,6 @@ import {
     Image as ImageIcon,
     Newspaper,
     Mail,
-    BookOpen,
     Settings,
     ShieldCheck,
     ChevronLeft,
@@ -54,8 +53,7 @@ const copy = {
             membershipSettings: 'ফি ও QR',
             hero: 'হিরো ও ক্যারোসেল',
             team: 'আমাদের দল',
-            archive: 'মিডিয়া সেন্টার',
-            research: 'গবেষণা ও কেস স্টাডি',
+            archive: 'মিডিয়া ও গবেষণা পোস্ট',
             comments: 'মন্তব্য',
             media: 'মিডিয়া লাইব্রেরি',
             videos: 'ভিডিও (বিকল্প)',
@@ -87,8 +85,7 @@ const copy = {
             membershipSettings: 'Fees & QR',
             hero: 'Hero & Carousel',
             team: 'Our Team',
-            archive: 'Media Center',
-            research: 'Research & Case Studies',
+            archive: 'Media & Research posts',
             comments: 'Comments',
             media: 'Media Library',
             videos: 'Videos (fallback)',
@@ -136,7 +133,6 @@ const navGroups: NavGroup[] = [
             { id: 'hero', href: '/admin/hero', icon: PanelsTopLeft },
             { id: 'team', href: '/admin/team', icon: Users },
             { id: 'archive', href: '/admin/archive', icon: Newspaper },
-            { id: 'research', href: '/admin/research', icon: BookOpen },
             { id: 'comments', href: '/admin/comments', icon: MessageSquare },
             { id: 'media', href: '/admin/media', icon: ImageIcon },
             { id: 'videos', href: '/admin/videos', icon: Video },
@@ -156,7 +152,7 @@ const accessItem: NavItem = { id: 'access', href: '/admin/access', icon: ShieldC
 
 // What an editor sees. The proxy is what actually keeps them out of the rest
 // (editorMayOpen); this only stops the menu offering pages that would bounce.
-const editorItems = new Set<NavItem['id']>(['archive', 'research'])
+const editorItems = new Set<NavItem['id']>(['archive'])
 
 type AdminSidebarProps = {
     orgName: string
