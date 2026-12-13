@@ -136,14 +136,13 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
     if (!profession) found.profession = t.involvement.errProfession;
     else if (profession === "other" && !professionOther) found.professionOther = t.involvement.errOther;
     if (!photo) found.photo = identity.errPhoto;
-    if (!docType) found.docType = identity.errDocType;
-    if (!doc) found.doc = identity.errDoc;
+    if (doc && !docType) found.docType = identity.errDocType;
     if (password.length < 8) found.password = t.join.errPassword;
     else if (password !== confirm) found.confirm = t.join.errMatch;
     if (payNow && plan === "lifetime" && !(Number.isInteger(amount) && amount >= 1)) found.amount = t.join.errAmount;
     if (payNow && !TRX_ID_PATTERN.test(trxId)) found.trx = t.join.errTrx;
     setErrors(found);
-    if (Object.keys(found).length || !photo || !doc) {
+    if (Object.keys(found).length || !photo) {
       setAttempt((n) => n + 1);
       return;
     }
@@ -224,7 +223,7 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
   const completeRegistration = async (
     form: FormData,
     photo: Picked,
-    doc: Picked,
+    doc: Picked | null,
     trxId: string,
     amount: number,
     payLater: string,
@@ -233,9 +232,9 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
     const phone = normalizeBdPhone(String(form.get("phone") ?? ""));
     const [photoUpload, docUpload] = await Promise.all([
       uploadMemberPhoto(photo.file, locale),
-      uploadIdDocument(doc.file, locale),
+      doc ? uploadIdDocument(doc.file, locale) : null,
     ]);
-    if (!photoUpload.ok || !docUpload.ok) {
+    if (!photoUpload.ok || (docUpload && !docUpload.ok)) {
       toast.error(t.join.uploadFailed);
       finish(payLater);
       return;
@@ -247,8 +246,12 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
     form.set("locale", locale);
     form.set("phone", phone!);
     form.set("photo_url", photoUpload.url);
-    form.set("id_document_type", docType);
-    form.set("id_document_path", docUpload.path);
+    if (docUpload?.ok) {
+      form.set("id_document_type", docType);
+      form.set("id_document_path", docUpload.path);
+    } else {
+      form.delete("id_document_type");
+    }
     const saved = await saveMemberProfile(form);
     if (!saved.ok) {
       toast.error(saved.error);

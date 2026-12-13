@@ -144,7 +144,8 @@ const bn = {
   },
   identity: {
     title: "ছবি ও পরিচয়ের প্রমাণ",
-    hint: "ছবিটি আপনার সদস্য পরিচয়পত্রে থাকবে। পরিচয়ের প্রমাণ শুধু ফাউন্ডেশনের প্রশাসক দেখতে পান, কোথাও প্রকাশ করা হয় না।",
+    hint: "ছবিটি আপনার সদস্য পরিচয়পত্রে থাকবে। পরিচয়ের প্রমাণ ঐচ্ছিক; দিলে শুধু ফাউন্ডেশনের প্রশাসক দেখতে পান, কোথাও প্রকাশ করা হয় না।",
+    optional: "(ঐচ্ছিক)",
     photo: "আপনার ছবি",
     photoHelp: "সাম্প্রতিক ছবি, মুখ স্পষ্ট দেখা যায় এমন। JPG, PNG বা WebP।",
     photoPick: "ছবি বেছে নিন",
@@ -159,7 +160,6 @@ const bn = {
     choose: "বেছে নিন",
     errPhoto: "আপনার ছবি যোগ করুন।",
     errDocType: "পরিচয়ের প্রমাণের ধরন বেছে নিন।",
-    errDoc: "পরিচয়ের প্রমাণের ছবি যোগ করুন।",
   },
   pay: {
     becomeTitle: "সদস্যপদ নিন",
@@ -387,7 +387,8 @@ const en: MembershipCopy = {
   },
   identity: {
     title: "Photo and proof of identity",
-    hint: "Your photo goes on your member ID card. The proof of identity is seen only by the foundation's administrators and is never published.",
+    hint: "Your photo goes on your member ID card. Proof of identity is optional; if you add it, only the foundation's administrators see it and it is never published.",
+    optional: "(optional)",
     photo: "Your photo",
     photoHelp: "A recent photo with your face clearly visible. JPG, PNG or WebP.",
     photoPick: "Choose a photo",
@@ -402,7 +403,6 @@ const en: MembershipCopy = {
     choose: "Choose",
     errPhoto: "Add your photo.",
     errDocType: "Choose the type of document.",
-    errDoc: "Add a photo of your NID, passport or birth certificate.",
   },
   pay: {
     becomeTitle: "Start your membership",

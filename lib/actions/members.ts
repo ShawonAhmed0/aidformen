@@ -167,23 +167,18 @@ export async function saveMemberProfile(form: FormData): Promise<ActionResult> {
       return fail(say(lang, "NID নম্বর ১০, ১৩ বা ১৭ অঙ্কের হয়।", "An NID number has 10, 13 or 17 digits."));
     }
 
-    // Required for every profile: the photo goes on the card, and the ID
-    // document is how the foundation checks who a member is.
+    // The photo goes on the card, so every profile needs one. Proof of
+    // identity is optional, but a document that is given needs its type and
+    // must sit in the member's own folder.
     const photoUrl = ownPhotoUrl((form.get("photo_url") as string | null)?.trim() || null, user.id, lang);
     if (!photoUrl) return fail(say(lang, "আপনার ছবি যোগ করুন।", "Add your photo."));
-    const idType = (form.get("id_document_type") as string | null) ?? "";
-    if (!isIdDocumentType(idType)) {
-      return fail(say(lang, "পরিচয়ের প্রমাণের ধরন বেছে নিন।", "Choose the type of document."));
-    }
     const idPath = (form.get("id_document_path") as string | null)?.trim() ?? "";
-    if (!idPath.startsWith(`${user.id}/`)) {
-      return fail(
-        say(
-          lang,
-          "পরিচয়ের প্রমাণের ছবি যোগ করুন (NID, পাসপোর্ট বা জন্ম নিবন্ধন)।",
-          "Add a photo of your ID (NID, passport or birth certificate)."
-        )
-      );
+    const idType = (form.get("id_document_type") as string | null) ?? "";
+    if (idPath && !idPath.startsWith(`${user.id}/`)) {
+      return fail(say(lang, "পরিচয়ের প্রমাণটি আবার যোগ করুন।", "Please add the proof of identity again."));
+    }
+    if (idPath && !isIdDocumentType(idType)) {
+      return fail(say(lang, "পরিচয়ের প্রমাণের ধরন বেছে নিন।", "Choose the type of document."));
     }
 
     const district = (form.get("district") as string | null) ?? "";
@@ -215,8 +210,8 @@ export async function saveMemberProfile(form: FormData): Promise<ActionResult> {
       nid,
       address: optionalText(form, "address", 500),
       photo_url: photoUrl,
-      id_document_type: idType,
-      id_document_path: idPath,
+      id_document_type: idPath && isIdDocumentType(idType) ? idType : null,
+      id_document_path: idPath || null,
     };
 
     const { data: existing } = await supabase

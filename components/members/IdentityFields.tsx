@@ -130,7 +130,7 @@ export function IdDocumentPicker({
 
   return (
     <div className="grid gap-5 sm:grid-cols-2">
-      <Field label={t.docType} required error={errors?.type}>
+      <Field label={t.docType} error={errors?.type}>
         {(props) => (
           <Select
             {...props}
@@ -151,7 +151,7 @@ export function IdDocumentPicker({
       <div className="space-y-2">
         <span id={`${id}-label`} className="flex items-center gap-1.5 text-sm font-medium text-ink-700">
           {t.doc}
-          <span className="text-danger" aria-hidden="true">*</span>
+          <span className="font-normal text-ink-500">{t.optional}</span>
         </span>
         <div className="flex flex-wrap items-center gap-2">
           <Button

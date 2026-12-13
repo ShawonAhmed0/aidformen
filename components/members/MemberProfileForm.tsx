@@ -114,12 +114,11 @@ export function MemberProfileForm({
     event.preventDefault();
     const found = {
       photo: photo ? undefined : identity.errPhoto,
-      docType: docType ? undefined : identity.errDocType,
-      doc: docPath ? undefined : identity.errDoc,
+      docType: docPath && !docType ? identity.errDocType : undefined,
     };
     setErrors(found);
-    if (found.photo || found.docType || found.doc) {
-      toast.error(found.photo ?? found.docType ?? found.doc);
+    if (found.photo || found.docType) {
+      toast.error(found.photo ?? found.docType);
       return;
     }
     const form = new FormData(event.currentTarget);
