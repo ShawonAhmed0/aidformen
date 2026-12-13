@@ -171,7 +171,10 @@ proxy.ts                locale detection/redirect + admin auth gate
 `MediaSection` reads the channel's public Atom feed (`lib/content/youtube.ts`,
 channel id `UCT-h0SZCzed5jHC-Daw1RCQ` = @AIDforMEN) — no API key, cached for an
 hour, 4s timeout. Videos play in an in-page `<dialog>` (youtube-nocookie). The
-admin `videos` table is now only the fallback when the feed is unreachable.
+`videos` table is only the fallback when the feed is unreachable, and has
+no admin page any more (removed at the client's request, along with the
+admin Media Library inventory; the public `/media-archive` stays). Its rows
+still serve as the fallback; change them in the Supabase dashboard.
 `i.ytimg.com` is allow-listed in `next.config.ts` for the thumbnails.
 
 ### Uploads never go through Server Actions

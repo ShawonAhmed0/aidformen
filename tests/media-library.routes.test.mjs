@@ -6,16 +6,8 @@ const publicRoute = await readFile(
   new URL("../app/(public)/[lang]/media-archive/page.tsx", import.meta.url),
   "utf8",
 );
-const adminRoute = await readFile(
-  new URL("../app/(admin)/admin/media/page.tsx", import.meta.url),
-  "utf8",
-);
 const gallery = await readFile(
   new URL("../components/media-library/MediaLibraryGallery.tsx", import.meta.url),
-  "utf8",
-);
-const inventory = await readFile(
-  new URL("../components/media-library/MediaLibraryInventory.tsx", import.meta.url),
   "utf8",
 );
 const labels = await readFile(
@@ -69,16 +61,4 @@ test("server query derives public URLs and degrades missing migration errors to 
     query,
     /\.select\([\s\S]{0,240}?["'][^"']*public_url[^"']*["']/,
   );
-});
-
-test("admin page presents centralized metadata as a read-only inventory", () => {
-  assert.match(adminRoute, /getAllMediaAssets\(\)/);
-  assert.match(adminRoute, /<MediaLibraryInventory assets=\{assets\}/);
-  assert.match(inventory, /<table/);
-  assert.match(inventory, /asset\.bucket_id/);
-  assert.match(inventory, /asset\.folder/);
-  assert.match(inventory, /asset\.object_path/);
-  assert.match(inventory, /asset\.mime_type/);
-  assert.doesNotMatch(adminRoute, /use server|create|update|delete/i);
-  assert.doesNotMatch(inventory, /<form|<input|<button/i);
 });

@@ -152,18 +152,6 @@ export const getAllTeamMembers = cache(async (): Promise<TeamMember[]> => {
   return (data as TeamMember[] | null) ?? [];
 });
 
-export const getAllVideos = cache(async (): Promise<Video[]> => {
-  const supabase = await createClient();
-
-  const { data, error } = await supabase
-    .from("videos")
-    .select("*")
-    .order("sort_order", { ascending: true });
-
-  warn("admin:videos", error);
-  return (data as Video[] | null) ?? [];
-});
-
 /** Admin only: RLS lets nobody else read the list back. Newest first. */
 export const getNewsletterSubscribers = cache(
   async (): Promise<NewsletterSubscriber[]> => {

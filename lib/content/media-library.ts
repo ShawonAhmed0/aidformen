@@ -1,8 +1,6 @@
-import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { createPublicClient } from "@/lib/supabase/public";
-import { createClient } from "@/lib/supabase/server";
 import { cachedPublic, contentTags } from "./cache";
 import type { MediaAsset, MediaAssetRow } from "@/lib/types/media-library";
 
@@ -79,7 +77,3 @@ export const getMediaAssets = cachedPublic(
   300
 );
 
-/** Admins see the same inventory, always fresh, with their session. */
-export const getAllMediaAssets = cache(async (): Promise<MediaAsset[]> =>
-  readMediaAssets(await createClient())
-);
