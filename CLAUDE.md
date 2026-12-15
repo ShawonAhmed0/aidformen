@@ -121,8 +121,15 @@ proxy.ts                locale detection/redirect + admin auth gate
   `npx supabase db query --remote=<project ref> --file supabase/migrations/<file>.sql --yes`.
   **Never `supabase db push`**: the remote migration history is empty (all
   applied by hand), so it would re-run every migration, including the
-  destructive ones. Write them to be safe to re-run. `0017_retire_forum.sql` drops the old forum tables and must be run
-  by hand; until it is, those tables just sit unused.
+  destructive ones. Write them to be safe to re-run. **0017 (retire forum) and 0019 (drop
+  `activities`) have never been applied live**, so the forum tables, the
+  `forum` bucket and its policies, and `activities` still exist; they are not
+  harmless leftovers (old forum posts stay publicly readable). 0017's
+  `forum_authors` view was worse: a postgres-owned view without
+  `security_invoker` skips RLS, and with Supabase's default grants anon could
+  read and **write** every profile through it. 0031 dropped it (Dec 2026).
+  Any new view must be `with (security_invoker = true)` or have its grants
+  revoked from `anon` and `authenticated`.
 
 ## Archive (Media Center + Research & Case Studies)
 
