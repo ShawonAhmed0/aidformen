@@ -20,7 +20,6 @@ import {
   normalizeBdPhone,
   paymentMethodLabels,
   paymentMethods,
-  sortedDistricts,
   TRX_ID_PATTERN,
   type IdDocumentType,
   type MemberPlan,
@@ -32,6 +31,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { IdDocumentPicker, PhotoPicker } from "./IdentityFields";
 import { InvolvementFields } from "./InvolvementFields";
+import { DistrictPicker } from "./DistrictPicker";
 import { Select } from "./Select";
 
 type Errors = Partial<
@@ -354,16 +354,7 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
 
       <div className="grid gap-5 sm:grid-cols-2">
         <Field label={t.join.district}>
-          {(props) => (
-            <Select {...props} name="district" defaultValue="">
-              <option value="">{t.join.choose}</option>
-              {sortedDistricts(locale).map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d[locale]}
-                </option>
-              ))}
-            </Select>
-          )}
+          {(props) => <DistrictPicker locale={locale} control={props} />}
         </Field>
         <Field label={t.join.bloodGroup}>
           {(props) => (

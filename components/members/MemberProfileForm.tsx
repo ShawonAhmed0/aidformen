@@ -13,7 +13,6 @@ import { checkMemberFile, uploadIdDocument, uploadMemberPhoto } from "@/lib/supa
 import {
   bloodGroups,
   MEMBER_DOCUMENT_BUCKET,
-  sortedDistricts,
   type IdDocumentType,
   type MemberRow,
 } from "@/lib/types/members";
@@ -23,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { IdDocumentPicker } from "./IdentityFields";
 import { InvolvementFields } from "./InvolvementFields";
+import { DistrictPicker } from "./DistrictPicker";
 import { Select } from "./Select";
 
 type Prefill = {
@@ -213,14 +213,11 @@ export function MemberProfileForm({
           </Field>
           <Field label={t.district}>
             {(props) => (
-              <Select {...props} name="district" defaultValue={member?.district ?? prefill?.district ?? ""}>
-                <option value="">{t.choose}</option>
-                {sortedDistricts(locale).map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d[locale]}
-                  </option>
-                ))}
-              </Select>
+              <DistrictPicker
+                locale={locale}
+                defaultValue={member?.district ?? prefill?.district ?? null}
+                control={props}
+              />
             )}
           </Field>
           <Field label={t.bloodGroup}>
