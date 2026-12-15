@@ -25,6 +25,7 @@ import { HomeAboutAudioPlayer } from "@/components/HomeAboutAudioPlayer";
 import { ShareActions } from "@/components/ShareActions";
 import { ArchiveComments } from "@/components/archive/ArchiveComments";
 import { ImageLightbox } from "@/components/archive/ImageLightbox";
+import { VideoEmbed } from "@/components/archive/VideoEmbed";
 import { EditorialContent } from "@/components/content/EditorialContent";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -356,16 +357,11 @@ export default async function NewsDetailPage({ params }: Props) {
                       return (
                         <figure key={`${video.url}-${index}`}>
                           {video.embedUrl ? (
-                            <div className="aspect-video overflow-hidden rounded-2xl bg-ink-950">
-                              <iframe
-                                src={video.embedUrl}
-                                title={title || item.heading}
-                                loading="lazy"
-                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                allowFullScreen
-                                className="size-full border-0"
-                              />
-                            </div>
+                            <VideoEmbed
+                              src={video.embedUrl}
+                              title={title || item.heading}
+                              vertical={video.vertical}
+                            />
                           ) : (
                             // A host we can't frame is still worth a click.
                             <a
@@ -379,7 +375,12 @@ export default async function NewsDetailPage({ params }: Props) {
                             </a>
                           )}
                           {title && (
-                            <figcaption className="mt-2.5 text-sm font-medium text-ink-700">
+                            <figcaption
+                              className={cn(
+                                "mt-2.5 text-sm font-medium text-ink-700",
+                                video.embedUrl && video.vertical && "text-center"
+                              )}
+                            >
                               {title}
                             </figcaption>
                           )}

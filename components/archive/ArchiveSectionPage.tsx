@@ -76,7 +76,11 @@ export async function ArchiveSectionPage({
 }: {
   lang: Locale;
   section: ArchiveSection;
-  searchParams: { section?: string | string[]; type?: string | string[] };
+  searchParams: {
+    section?: string | string[];
+    type?: string | string[];
+    topic?: string | string[];
+  };
 }) {
   const rawType = Array.isArray(searchParams.type)
     ? searchParams.type[0]
@@ -106,9 +110,10 @@ export async function ArchiveSectionPage({
   const items = entries
     .map((entry) => toArchiveListingItem(resolveArchiveEntry(lang, entry)))
     .filter((item) => item.section === section);
-  const categories = Array.from(
-    new Set(items.map((item) => item.category).filter(Boolean))
-  ).sort((a, b) => a.localeCompare(b, lang));
+  const rawTopic = Array.isArray(searchParams.topic)
+    ? searchParams.topic[0]
+    : searchParams.topic;
+  const initialTopic = rawTopic?.trim().slice(0, 200) || null;
   const years = Array.from(
     new Set(
       items.map((item) => item.year).filter((value): value is string => Boolean(value))
@@ -149,7 +154,7 @@ export async function ArchiveSectionPage({
           <ArchiveExplorer
             key={requested ?? "all"}
             items={items}
-            categories={categories}
+            initialTopic={initialTopic}
             years={years}
             t={t.archive}
             locale={lang}

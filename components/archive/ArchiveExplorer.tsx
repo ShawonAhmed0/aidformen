@@ -6,6 +6,7 @@ import { Search, SlidersHorizontal, X } from "lucide-react";
 
 import { formatCount } from "@/lib/i18n/config";
 import {
+    archiveCategories,
     archiveSubsections,
     sortArchiveItemsNewestFirst,
     subsectionsBySection,
@@ -16,12 +17,23 @@ import {
 } from "@/lib/types/archive";
 import type { ArchiveLabels } from "./labels";
 import { ArchiveGrid } from "./ArchiveGrid";
+import { ArchivePinnedCard } from "./ArchiveCard";
+import { TopicBar, type TopicChip } from "./TopicBar";
 import { cn } from "@/lib/utils";
 
 const inSubsection = (item: ArchiveListingItem, subsection: ArchiveSubsection) =>
     (archiveSubsections[subsection] as readonly ArchiveContentType[]).includes(
         item.contentType
     );
+
+/**
+ * The topic bar's key for a post: its fixed topic's id, or, for a category
+ * saved before the fixed list, that category's own text, so such a post is
+ * still reachable from the bar.
+ */
+const legacyPrefix = "other:";
+const topicKey = (item: ArchiveListingItem): string | null =>
+    item.topic ?? (item.category ? `${legacyPrefix}${item.category}` : null);
 
 /**
  * Filters plus the results grid for one section (Media Center or Research &
@@ -33,7 +45,7 @@ const inSubsection = (item: ArchiveListingItem, subsection: ArchiveSubsection) =
  */
 export function ArchiveExplorer({
     items,
-    categories,
+    initialTopic,
     years,
     t,
     locale,
@@ -42,7 +54,8 @@ export function ArchiveExplorer({
     subsection,
 }: {
     items: ArchiveListingItem[];
-    categories: string[];
+    /** From `?topic=`, so a topic can be shared as a link. */
+    initialTopic: string | null;
     /** Raw year as the value, localised numerals as the label. */
     years: { value: string; label: string }[];
     t: ArchiveLabels;
@@ -52,7 +65,16 @@ export function ArchiveExplorer({
     basePath: string;
     subsection: ArchiveSubsection | null;
 }) {
-    const [category, setCategory] = useState<string | null>(null);
+    // A key that matches nothing (a pre-list category's name in the other
+    // language, after a language switch) would show an empty page with no
+    // chip lit, so it falls back to all topics.
+    const [topic, setTopicState] = useState<string | null>(() =>
+        initialTopic &&
+        (archiveCategories.some((option) => option.id === initialTopic) ||
+            items.some((item) => topicKey(item) === initialTopic))
+            ? initialTopic
+            : null
+    );
     const [year, setYear] = useState<string | null>(null);
     const [query, setQuery] = useState("");
 
@@ -62,7 +84,7 @@ export function ArchiveExplorer({
         return sortArchiveItemsNewestFirst(
             items.filter((item) => {
                 if (subsection && !inSubsection(item, subsection)) return false;
-                if (category && item.category !== category) return false;
+                if (topic && topicKey(item) !== topic) return false;
                 if (year && item.year !== year) return false;
 
                 if (needle) {
@@ -73,22 +95,71 @@ export function ArchiveExplorer({
                 return true;
             })
         );
-    }, [items, subsection, category, year, query]);
+    }, [items, subsection, topic, year, query]);
+
+    // The newest pin among the posts on show leads the page; a pinned post
+    // that the filters leave out is not forced back in.
+    const pinned = visible.reduce<ArchiveListingItem | null>(
+        (lead, item) =>
+            item.pinnedAt && (!lead || item.pinnedAt > (lead.pinnedAt ?? "")) ? item : lead,
+        null
+    );
+    const timeline = pinned ? visible.filter((item) => item.id !== pinned.id) : visible;
 
     const filtered =
-        Boolean(subsection) || category || year || query.trim();
+        Boolean(subsection) || topic || year || query.trim();
 
     const inView = (item: ArchiveListingItem) =>
         !subsection || inSubsection(item, subsection);
-    const activeCategories = categories.filter((value) =>
-        items.some((item) => inView(item) && item.category === value)
+    const inViewItems = items.filter(inView);
+    const countFor = (key: string) =>
+        inViewItems.filter((item) => topicKey(item) === key).length;
+    // All sixteen topics always show, so the bar reads as what the
+    // foundation covers. Those with posts come first (each group in the
+    // client's order): on a phone only two or three chips fit, and a row
+    // opening on empty topics looks like there is nothing here.
+    const legacyTopics = Array.from(
+        new Set(
+            inViewItems
+                .map(topicKey)
+                .filter((key): key is string => Boolean(key?.startsWith(legacyPrefix)))
+        )
     );
+    const allTopics: TopicChip[] = [
+        ...archiveCategories.map((option) => ({
+            key: option.id,
+            label: option[locale],
+            count: countFor(option.id),
+        })),
+        ...legacyTopics.map((key) => ({
+            key,
+            label: key.slice(legacyPrefix.length),
+            count: countFor(key),
+        })),
+    ];
+    const topicChips = [
+        ...allTopics.filter((chip) => chip.count > 0),
+        ...allTopics.filter((chip) => chip.count === 0),
+    ];
+
+    // Kept in the address too (without a navigation), so the view can be
+    // shared and a subsection tab keeps the topic.
+    const setTopic = (next: string | null) => {
+        setTopicState(next);
+        const url = new URL(window.location.href);
+        if (next) url.searchParams.set("topic", next);
+        else url.searchParams.delete("topic");
+        window.history.replaceState(window.history.state, "", url);
+    };
+    const withTopic = (href: string) =>
+        topic ? `${href}${href.includes("?") ? "&" : "?"}topic=${encodeURIComponent(topic)}` : href;
+
     const activeYears = years.filter((option) =>
         items.some((item) => inView(item) && item.year === option.value)
     );
 
     const reset = () => {
-        setCategory(null);
+        setTopic(null);
         setYear(null);
         setQuery("");
     };
@@ -112,7 +183,7 @@ export function ArchiveExplorer({
 
     const yearLabels = new Map(years.map((item) => [item.value, item.label]));
     const groups = Array.from(
-        visible.reduce((map, item) => {
+        timeline.reduce((map, item) => {
             const key = item.year ?? "undated";
             const list = map.get(key);
             if (list) list.push(item);
@@ -128,6 +199,18 @@ export function ArchiveExplorer({
     return (
         <>
             <div className="mb-10 space-y-5">
+                <TopicBar
+                    topics={topicChips}
+                    value={topic}
+                    onChange={setTopic}
+                    allLabel={t.allTopics}
+                    label={t.topicsLabel}
+                    showAllLabel={t.topicsShowAll}
+                    showFewerLabel={t.topicsShowFewer}
+                    total={inViewItems.length}
+                    locale={locale}
+                />
+
                 {/* The section's subsections, as tabs. Links rather than state
                     so a subsection can be shared and survives a reload. */}
                 <nav aria-label={t.filterContentType}>
@@ -138,7 +221,9 @@ export function ArchiveExplorer({
                                 return (
                                     <Link
                                         key={tab.value ?? "all"}
-                                        href={tab.value ? `${basePath}?type=${tab.value}` : basePath}
+                                        href={withTopic(
+                                            tab.value ? `${basePath}?type=${tab.value}` : basePath
+                                        )}
                                         scroll={false}
                                         aria-current={active ? "page" : undefined}
                                         className={cn(
@@ -167,16 +252,6 @@ export function ArchiveExplorer({
                 </nav>
 
                 <div className="flex flex-wrap items-end gap-4">
-                    {activeCategories.length > 0 && (
-                        <Facet
-                            label={t.filterCategory}
-                            allLabel={t.allCategories}
-                            value={category}
-                            options={activeCategories.map((c) => ({ value: c, label: c }))}
-                            onChange={setCategory}
-                        />
-                    )}
-
                     {activeYears.length > 0 && (
                         <Facet
                             label={t.filterYear}
@@ -252,7 +327,11 @@ export function ArchiveExplorer({
             {visible.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-ink-300 bg-surface px-6 py-16 text-center">
                     <p className="text-base font-medium text-ink-700">
-                        {filtered ? t.noMatches : t.sectionEmpty}
+                        {!filtered
+                            ? t.sectionEmpty
+                            : topic && !year && !query.trim()
+                              ? t.topicEmpty
+                              : t.noMatches}
                     </p>
                     {!filtered ? null : subsection ? (
                         <Link
@@ -273,6 +352,7 @@ export function ArchiveExplorer({
                 </div>
             ) : (
                 <div className="space-y-12">
+                    {pinned && <ArchivePinnedCard item={pinned} t={t} locale={locale} />}
                     {groups.map(([groupYear, groupItems], groupIndex) => (
                         <section
                             key={groupYear}
@@ -299,7 +379,7 @@ export function ArchiveExplorer({
                                 items={groupItems}
                                 t={t}
                                 locale={locale}
-                                priorityFirst={groupIndex === 0}
+                                priorityFirst={groupIndex === 0 && !pinned}
                                 className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3"
                             />
                         </section>

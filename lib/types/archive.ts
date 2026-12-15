@@ -110,23 +110,40 @@ export function archiveEntryHref(
  * own category until an editor picks another.
  */
 export const archiveCategories = [
-  { bn: "পুরুষ শিশুর অধিকার ও বৈষম্য", en: "Boys' rights and discrimination" },
-  { bn: "অপহরণ মামলা ও ধর্ষণ", en: "Abduction cases and rape" },
-  { bn: "বিয়ের প্রলোভনে ধর্ষণ", en: "Rape on a promise of marriage" },
-  { bn: "কাবিন বাণিজ্য ও দেনমোহর", en: "Kabin trade and dower" },
-  { bn: "যৌতুক মামলা", en: "Dowry cases" },
-  { bn: "নারী নির্যাতন মামলা", en: "Violence against women cases" },
-  { bn: "পরকীয়া", en: "Extramarital affairs" },
-  { bn: "পারিবারিক সহিংসতা আইন", en: "Domestic violence law" },
-  { bn: "পুরুষ হত্যা", en: "Killing of men" },
-  { bn: "লিঙ্গকর্তন", en: "Genital mutilation" },
-  { bn: "সন্তানের কাস্টডি ও পারিবারিক কলহ", en: "Child custody and family disputes" },
-  { bn: "ব্ল্যাকমেইলিং ও হানি ট্র্যাপ", en: "Blackmail and honey traps" },
-  { bn: "মানসিক নির্যাতন", en: "Psychological abuse" },
-  { bn: "আইনি হয়রানি ও অন্যান্য", en: "Legal harassment and other" },
-  { bn: "কর্মক্ষেত্রে সুযোগ ও দায়িত্বের বৈষম্য", en: "Unequal opportunities and duties at work" },
-  { bn: "মিডিয়ায় নেতিবাচক উপস্থাপন ও পাবলিক পারসেপশন", en: "Negative media portrayal and public perception" },
+  { id: "boys-rights", bn: "পুরুষ শিশুর অধিকার ও বৈষম্য", en: "Boys' rights and discrimination" },
+  { id: "abduction-rape", bn: "অপহরণ মামলা ও ধর্ষণ", en: "Abduction cases and rape" },
+  { id: "marriage-promise-rape", bn: "বিয়ের প্রলোভনে ধর্ষণ", en: "Rape on a promise of marriage" },
+  { id: "kabin-dower", bn: "কাবিন বাণিজ্য ও দেনমোহর", en: "Kabin trade and dower" },
+  { id: "dowry", bn: "যৌতুক মামলা", en: "Dowry cases" },
+  { id: "violence-against-women-cases", bn: "নারী নির্যাতন মামলা", en: "Violence against women cases" },
+  { id: "extramarital-affairs", bn: "পরকীয়া", en: "Extramarital affairs" },
+  { id: "domestic-violence-law", bn: "পারিবারিক সহিংসতা আইন", en: "Domestic violence law" },
+  { id: "killing-of-men", bn: "পুরুষ হত্যা", en: "Killing of men" },
+  { id: "genital-mutilation", bn: "লিঙ্গকর্তন", en: "Genital mutilation" },
+  { id: "child-custody", bn: "সন্তানের কাস্টডি ও পারিবারিক কলহ", en: "Child custody and family disputes" },
+  { id: "blackmail-honey-trap", bn: "ব্ল্যাকমেইলিং ও হানি ট্র্যাপ", en: "Blackmail and honey traps" },
+  { id: "psychological-abuse", bn: "মানসিক নির্যাতন", en: "Psychological abuse" },
+  { id: "legal-harassment", bn: "আইনি হয়রানি ও অন্যান্য", en: "Legal harassment and other" },
+  { id: "workplace-discrimination", bn: "কর্মক্ষেত্রে সুযোগ ও দায়িত্বের বৈষম্য", en: "Unequal opportunities and duties at work" },
+  { id: "media-portrayal", bn: "মিডিয়ায় নেতিবাচক উপস্থাপন ও পাবলিক পারসেপশন", en: "Negative media portrayal and public perception" },
 ] as const;
+
+export type ArchiveTopicId = (typeof archiveCategories)[number]["id"];
+
+/**
+ * Which of the fixed topics a post's stored category is, by either language
+ * (an older post may have only the Bengali); null for a category saved
+ * before the list, which the public topic bar then shows under its own name.
+ */
+export function archiveTopicId(
+  category: string | null | undefined,
+  categoryEn: string | null | undefined
+): ArchiveTopicId | null {
+  const bn = category?.trim();
+  const en = categoryEn?.trim();
+  if (!bn && !en) return null;
+  return archiveCategories.find((topic) => topic.bn === bn || (en && topic.en === en))?.id ?? null;
+}
 
 export const archiveEventStatuses = ["upcoming", "completed"] as const;
 export type ArchiveEventStatus = (typeof archiveEventStatuses)[number];
@@ -399,6 +416,8 @@ export type ArchiveEntry = {
   audios: ArchiveListItem[];
   sort_order: number;
   is_published: boolean;
+  /** Set while the post is pinned to the top of its section (migration 0032). */
+  pinned_at?: string | null;
   /** Upload time — orders posts that share a date, or have none. */
   created_at: string;
   /** Empty for a video entry. Ordered by sort_order. */
@@ -447,6 +466,10 @@ export type ArchiveItem = {
   heading: string;
   body: string;
   category: string;
+  /** The fixed topic the category is, for the public topic bar. */
+  topic: ArchiveTopicId | null;
+  /** When the post was pinned to the top of its section; null if it isn't. */
+  pinnedAt: string | null;
   location: string;
   /** Formatted for display; null when the entry has no date. */
   date: string | null;
@@ -472,7 +495,7 @@ export type ArchiveItem = {
   sources: { name: string; url: string | null }[];
   pdfs: { url: string; label: string }[];
   /** `embedUrl` is null when the host can't be framed: offered as a link. */
-  videos: { url: string; embedUrl: string | null; label: string }[];
+  videos: { url: string; embedUrl: string | null; vertical: boolean; label: string }[];
   audios: { url: string; label: string }[];
   photoCount: number;
   photos: { id: string; url: string; caption: string }[];
@@ -496,6 +519,8 @@ export type ArchiveListingItem = Pick<
   | "heading"
   | "body"
   | "category"
+  | "topic"
+  | "pinnedAt"
   | "location"
   | "date"
   | "dateIso"
@@ -514,6 +539,8 @@ export function toArchiveListingItem(item: ArchiveItem): ArchiveListingItem {
     heading: item.heading,
     body: item.body,
     category: item.category,
+    topic: item.topic,
+    pinnedAt: item.pinnedAt,
     location: item.location,
     date: item.date,
     dateIso: item.dateIso,
@@ -550,6 +577,8 @@ export type ArchiveListItem = {
   url: string;
   label: string | null;
   label_en: string | null;
+  /** Videos only: filmed upright (most reels), framed 9:16. Absent = wide. */
+  vertical?: boolean;
 };
 
 /** Most items one list can hold; matches the 0023 check constraints. */
@@ -566,7 +595,12 @@ export function readArchiveItems(raw: unknown, legacyUrl?: string | null): Archi
   const list = Array.isArray(raw)
     ? raw
         .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
-        .map((item) => ({ url: text(item.url) ?? "", label: text(item.label), label_en: text(item.label_en) }))
+        .map((item) => ({
+          url: text(item.url) ?? "",
+          label: text(item.label),
+          label_en: text(item.label_en),
+          ...(item.vertical === true ? { vertical: true } : {}),
+        }))
         .filter((item) => item.url)
         .slice(0, MAX_ARCHIVE_LIST_ITEMS)
     : [];
@@ -646,6 +680,8 @@ export function resolveArchiveEntry(
     heading: pick(locale, entry.heading, entry.heading_en),
     body: pick(locale, entry.body, entry.body_en),
     category: pick(locale, entry.category, entry.category_en),
+    topic: archiveTopicId(entry.category, entry.category_en),
+    pinnedAt: entry.pinned_at ?? null,
     location: pick(locale, entry.location, entry.location_en),
     date: formatDate(locale, entry.event_date),
     dateIso: entry.event_date,
@@ -676,10 +712,20 @@ export function resolveArchiveEntry(
       }))
       .filter((source) => source.name || source.url),
     pdfs: resolveItems(locale, entry.pdfs),
-    videos: resolveItems(locale, entry.videos).map((video) => ({
-      ...video,
-      embedUrl: toEmbedUrl(video.url),
-    })),
+    // Not through resolveItems, which drops the upright flag.
+    videos: (entry.videos ?? []).flatMap((video) => {
+      const url = safeHttpsUrl(video.url);
+      return url
+        ? [
+            {
+              url,
+              label: pick(locale, video.label ?? "", video.label_en),
+              embedUrl: toEmbedUrl(url),
+              vertical: video.vertical === true,
+            },
+          ]
+        : [];
+    }),
     audios: resolveItems(locale, entry.audios),
     photoCount: entry.photos.length,
     photos: entry.photos.flatMap((photo) => {

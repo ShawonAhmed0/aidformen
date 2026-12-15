@@ -15,6 +15,8 @@ import {
     Music2,
     Newspaper,
     Pencil,
+    Pin,
+    PinOff,
     Plus,
     Search,
     Sparkles,
@@ -25,6 +27,7 @@ import { toast } from "sonner";
 import {
     createArchiveEntry,
     deleteArchiveEntry,
+    setArchivePinned,
     toggleArchivePublished,
     updateArchiveEntry,
 } from "@/lib/actions/archive";
@@ -104,6 +107,12 @@ const copy = {
         edit: "সম্পাদনা",
         publish: "প্রকাশ করুন",
         unpublish: "লুকান",
+        pin: "শীর্ষে রাখুন",
+        unpin: "শীর্ষ থেকে সরান",
+        pinned: "শীর্ষে পিন করা",
+        pinnedToast: "পোস্টটি এখন এই বিভাগের শীর্ষে দেখাবে।",
+        pinnedDraftToast: "পিন হয়েছে। প্রকাশ করলে বিভাগের শীর্ষে দেখাবে।",
+        unpinnedToast: "শীর্ষ থেকে সরানো হয়েছে।",
         remove: "মুছে ফেলুন",
         cancel: "বাতিল",
         confirmDelete: (title: string) =>
@@ -201,6 +210,12 @@ const copy = {
         edit: "Edit",
         publish: "Publish",
         unpublish: "Unpublish",
+        pin: "Pin to top",
+        unpin: "Unpin",
+        pinned: "Pinned",
+        pinnedToast: "This post now leads its section's page.",
+        pinnedDraftToast: "Pinned. It will lead the section once published.",
+        unpinnedToast: "Unpinned.",
         remove: "Delete",
         cancel: "Cancel",
         confirmDelete: (title: string) =>
@@ -527,6 +542,7 @@ function toFormData(d: Draft, slug: string, publish: boolean): FormData {
             body.append(`${prefix}_url`, item.url.trim());
             body.append(`${prefix}_label`, item.label);
             body.append(`${prefix}_label_en`, item.label_en);
+            if (prefix === "video") body.append("video_vertical", String(item.vertical));
         }
     }
     d.sources.forEach((source) => {
@@ -604,6 +620,24 @@ export function ArchiveManager({
         startTransition(async () => {
             const result = await toggleArchivePublished(body);
             if (!result.ok) toast.error(result.error);
+            router.refresh();
+        });
+    };
+
+    // One pin per section: the action unpins the rest of the section.
+    const togglePinned = (entry: ArchiveEntry) => {
+        const pinning = !entry.pinned_at;
+        const body = new FormData();
+        body.append("id", entry.id);
+        body.append("pinned", String(pinning));
+
+        startTransition(async () => {
+            const result = await setArchivePinned(body);
+            if (!result.ok) toast.error(result.error);
+            else
+                toast.success(
+                    !pinning ? t.unpinnedToast : entry.is_published ? t.pinnedToast : t.pinnedDraftToast
+                );
             router.refresh();
         });
     };
@@ -857,6 +891,12 @@ export function ArchiveManager({
                                         <Badge tone={entry.is_published ? "success" : "neutral"} size="sm">
                                             {entry.is_published ? t.published : t.draft}
                                         </Badge>
+                                        {entry.pinned_at && (
+                                            <span className="inline-flex items-center gap-1 font-semibold text-ochre-700">
+                                                <Pin className="size-3.5" aria-hidden="true" />
+                                                {t.pinned}
+                                            </span>
+                                        )}
                                         <span className="font-medium text-brand-700">
                                             {sectionShown === "all" &&
                                                 `${t.sections[sectionForContentType[entry.content_type]]} · `}
@@ -904,6 +944,21 @@ export function ArchiveManager({
                                             <Eye aria-hidden="true" />
                                         )}
                                         {entry.is_published ? t.unpublish : t.publish}
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="ghost"
+                                        onClick={() => togglePinned(entry)}
+                                        disabled={pending}
+                                        aria-pressed={Boolean(entry.pinned_at)}
+                                    >
+                                        {entry.pinned_at ? (
+                                            <PinOff aria-hidden="true" />
+                                        ) : (
+                                            <Pin aria-hidden="true" />
+                                        )}
+                                        {entry.pinned_at ? t.unpin : t.pin}
                                     </Button>
                                     <button
                                         type="button"

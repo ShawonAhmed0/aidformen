@@ -1,7 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { FileText, Music2, Play, Plus, Trash2 } from "lucide-react";
+import {
+    FileText,
+    Music2,
+    Play,
+    Plus,
+    RectangleHorizontal,
+    RectangleVertical,
+    Trash2,
+} from "lucide-react";
 
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -18,17 +26,33 @@ import { MediaField } from "./MediaField";
  * each box's upload state with its own item when an earlier box is removed —
  * and is never saved.
  */
-export type ListItemDraft = { key: string; url: string; label: string; label_en: string };
+export type ListItemDraft = {
+    key: string;
+    url: string;
+    label: string;
+    label_en: string;
+    /** Videos only: framed upright (9:16) on the post page. */
+    vertical: boolean;
+};
 
 export const emptyListItem = (): ListItemDraft => ({
     key: crypto.randomUUID(),
     url: "",
     label: "",
     label_en: "",
+    vertical: false,
 });
 
-export const toListDraft = (items: { url: string; label: string | null; label_en: string | null }[]) =>
-    items.map((item) => ({ key: crypto.randomUUID(), url: item.url, label: item.label ?? "", label_en: item.label_en ?? "" }));
+export const toListDraft = (
+    items: { url: string; label: string | null; label_en: string | null; vertical?: boolean }[]
+) =>
+    items.map((item) => ({
+        key: crypto.randomUUID(),
+        url: item.url,
+        label: item.label ?? "",
+        label_en: item.label_en ?? "",
+        vertical: item.vertical === true,
+    }));
 
 const copy = {
     bn: {
@@ -56,6 +80,10 @@ const copy = {
             name: "ভিডিওর শিরোনাম (ঐচ্ছিক)",
             namePlaceholder: "যেমন: মানববন্ধনের ভিডিও",
             notEmbeddable: "এই লিঙ্কটি পাতায় চালানো যাবে না; দর্শকরা লিঙ্কে ক্লিক করে দেখবেন।",
+            shape: "ভিডিওর আকার",
+            wide: "চওড়া (১৬:৯)",
+            upright: "খাড়া (রিল)",
+            shapeHelp: "ফোন খাড়া করে তোলা ভিডিও (বেশিরভাগ রিল) হলে “খাড়া” বেছে নিন। সব রিল খাড়া নয়; নিশ্চিত না হলে “চওড়া” রাখুন, তাতে পুরো ভিডিওই দেখা যায়।",
             mismatch: { youtube: "এটি YouTube-এর লিঙ্ক নয়। YouTube-এর লিঙ্ক দিন, অথবা ওপরের তালিকা থেকে Facebook বেছে নিন।", facebook: "এটি Facebook-এর লিঙ্ক নয়। Facebook-এর লিঙ্ক দিন, অথবা ওপরের তালিকা থেকে YouTube বেছে নিন।" },
             add: "আরেকটি ভিডিও যোগ করুন",
         },
@@ -96,6 +124,10 @@ const copy = {
             name: "Video title (optional)",
             namePlaceholder: "e.g. Video of the human chain",
             notEmbeddable: "This link can't play on the page; visitors will open it instead.",
+            shape: "Video shape",
+            wide: "Wide (16:9)",
+            upright: "Upright (reel)",
+            shapeHelp: "Choose Upright for a video filmed on a phone held upright (most reels). Not every reel is upright; if unsure, keep Wide, which always shows the whole video.",
             mismatch: { youtube: "This isn't a YouTube link. Paste a YouTube link, or choose Facebook in the menu.", facebook: "This isn't a Facebook link. Paste a Facebook link, or choose YouTube in the menu." },
             add: "Add another video",
         },
@@ -208,6 +240,52 @@ function VideoLinkField({
 }
 
 /**
+ * Wide or upright. A link can't say which: a Facebook "reel" may be a 16:9
+ * clip (four of the first nine stored were), and an upright frame would shrink
+ * one of those to a strip between black bars. So the editor says, and wide is
+ * the default because it shows any video whole.
+ */
+function VideoShapeField({
+    vertical,
+    onChange,
+    t,
+}: {
+    vertical: boolean;
+    onChange: (vertical: boolean) => void;
+    t: (typeof copy)["en"]["video"];
+}) {
+    const options = [
+        { value: false, label: t.wide, Icon: RectangleHorizontal },
+        { value: true, label: t.upright, Icon: RectangleVertical },
+    ];
+    return (
+        <fieldset>
+            <legend className="text-sm font-medium text-ink-900">{t.shape}</legend>
+            <div className="mt-1.5 inline-flex gap-1 rounded-xl bg-surface-sunken p-1 ring-1 ring-ink-200/70">
+                {options.map(({ value, label, Icon }) => (
+                    <button
+                        key={String(value)}
+                        type="button"
+                        aria-pressed={vertical === value}
+                        onClick={() => onChange(value)}
+                        className={cn(
+                            "inline-flex min-h-11 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition-ui",
+                            vertical === value
+                                ? "bg-surface text-brand-900 shadow-sm ring-1 ring-ink-200"
+                                : "text-ink-600 hover:text-brand-800"
+                        )}
+                    >
+                        <Icon className="size-4" aria-hidden="true" />
+                        {label}
+                    </button>
+                ))}
+            </div>
+            <p className="mt-1.5 text-xs text-ink-500">{t.shapeHelp}</p>
+        </fieldset>
+    );
+}
+
+/**
  * A list edited box by box, like the post's original sources: a "+" adds an
  * empty box, each box can be removed once there is more than one, and the
  * order on screen is the order on the post page.
@@ -272,7 +350,14 @@ export function ArchiveListEditor({
                     )}
 
                     {kind === "video" && (
-                        <VideoLinkField value={item.url} onChange={(url) => set(index, { url })} t={t.video} />
+                        <>
+                            <VideoLinkField value={item.url} onChange={(url) => set(index, { url })} t={t.video} />
+                            <VideoShapeField
+                                vertical={item.vertical}
+                                onChange={(vertical) => set(index, { vertical })}
+                                t={t.video}
+                            />
+                        </>
                     )}
 
                     {kind === "audio" && (

@@ -157,7 +157,21 @@ proxy.ts                locale detection/redirect + admin auth gate
   option until someone picks another.
 - Both routes render `ArchiveSectionPage`; detail pages live at
   `/news/[slug]` and `/research/[slug]` (one implementation, canonical follows
-  the entry's section). Kind, category, year and text filters run client-side.
+  the entry's section). Kind, topic, year and text filters run client-side.
+- **Topic bar** (`TopicBar`): the 16 topics as chips under the page title,
+  wrapping onto as many lines as needed (the client wanted every topic in
+  view, not a sideways-scrolling row), those with posts first. Below `sm`
+  only "All" and the first five show, with a "Show N more topics" toggle
+  (opened already when a shared `?topic=` is one of the hidden ones); a pre-list category
+  gets its own chip. Each topic has a stable `id` in `archiveCategories`,
+  matched from either language by `archiveTopicId`; the choice is kept in
+  `?topic=` with `history.replaceState` (no navigation), and the subsection
+  tabs carry it along.
+- **Pinned post** (`pinned_at`, migration 0032): the newest pin among the
+  posts on show leads the page as `ArchivePinnedCard`, above the timeline,
+  and is left out of the grid. Staff pin from the post list
+  (`setArchivePinned`), which unpins the rest of that section. A timestamp,
+  not a boolean, so moving a pinned post to the other section never clashes.
 
 - **Share buttons give the short link** `/[lang]/p/<first 8 hex of the id>`
   (`archiveShortPath`), a Route Handler that 307s to the full address — a
@@ -168,7 +182,13 @@ proxy.ts                locale detection/redirect + admin auth gate
 - An external video link is framed **only** if `toEmbedUrl` (`lib/embed.ts`)
   recognises the host — YouTube and Facebook (incl. m./web.facebook.com,
   rewritten to www). Anything else is offered as a link out instead of an
-  iframe. The post editor's YouTube/Facebook menu beside each video link is
+  iframe. `VideoEmbed` passes Facebook's player the frame's measured
+  `width` / `height`: without them it crops the video to fill the frame,
+  which is what made reels look stretched. Each video item may carry
+  `vertical: true` (the editor's Wide / Upright choice, sent as
+  `video_vertical`) for a 9:16 frame. The link can't tell: four of the first
+  nine stored "reels" were 16:9, and those shrink to a strip in an upright
+  frame, so wide is the default. The post editor's YouTube/Facebook menu beside each video link is
   not stored: `videoPlatform()` reads it back from the link.
 - The homepage "Our recent work" section and the `activities` table are gone;
   migration 0019 drops the table. Recent work is published as archive entries.

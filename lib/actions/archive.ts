@@ -166,8 +166,14 @@ function listFrom(formData: FormData, prefix: string, what: string) {
   const urls = formData.getAll(`${prefix}_url`).map(String);
   const labels = formData.getAll(`${prefix}_label`).map(String);
   const labelsEn = formData.getAll(`${prefix}_label_en`).map(String);
+  const vertical = formData.getAll(`${prefix}_vertical`).map(String);
 
-  const items: { url: string; label: string | null; label_en: string | null }[] = [];
+  const items: {
+    url: string;
+    label: string | null;
+    label_en: string | null;
+    vertical?: boolean;
+  }[] = [];
   urls.forEach((raw, i) => {
     const value = raw.trim();
     if (!value) return;
@@ -186,7 +192,14 @@ function listFrom(formData: FormData, prefix: string, what: string) {
     if ((label?.length ?? 0) > 300 || (labelEn?.length ?? 0) > 300) {
       throw new FieldError(`${what}-এর নাম সর্বোচ্চ ৩০০ অক্ষরের হতে পারে।`);
     }
-    items.push({ url, label, label_en: labelEn });
+    items.push({
+      url,
+      label,
+      label_en: labelEn,
+      // Only videos send it; stored only when upright, so other lists and
+      // wide videos keep their old shape.
+      ...(vertical[i] === "true" ? { vertical: true } : {}),
+    });
   });
 
   if (items.length > MAX_ARCHIVE_LIST_ITEMS) {
@@ -766,6 +779,54 @@ export async function toggleArchivePublished(formData: FormData) {
     if (error) return fail(error.message);
 
     refreshPublicSite(contentTags.archive, contentTags.media);
+    return ok();
+  });
+}
+
+/**
+ * Pins a post to the top of its section's public page, or unpins it. One pin
+ * per section: pinning a post unpins the rest of its section. A draft can be
+ * pinned; it shows only once it is published.
+ */
+export async function setArchivePinned(formData: FormData) {
+  return guarded(async () => {
+    const auth = await requireStaff();
+    if (!auth.ok) return fail(auth.error);
+
+    const id = requiredText(formData, "id", "আইডি", 64);
+    const pinned = boolField(formData, "pinned");
+
+    if (pinned) {
+      const { data: entry, error: entryError } = await auth.supabase
+        .from("archive_entries")
+        .select("content_type")
+        .eq("id", id)
+        .maybeSingle();
+      if (entryError || !entry) return fail(entryError?.message ?? "এন্ট্রিটি পাওয়া যায়নি।");
+
+      // The section comes from the content type, never the stored column.
+      const section =
+        sectionForContentType[(entry.content_type ?? "event") as keyof typeof sectionForContentType];
+      const sameSection = archiveContentTypes.filter(
+        (type) => sectionForContentType[type] === section
+      );
+
+      const { error: unpinError } = await auth.supabase
+        .from("archive_entries")
+        .update({ pinned_at: null })
+        .in("content_type", sameSection)
+        .not("pinned_at", "is", null)
+        .neq("id", id);
+      if (unpinError) return fail(unpinError.message);
+    }
+
+    const { error } = await auth.supabase
+      .from("archive_entries")
+      .update({ pinned_at: pinned ? new Date().toISOString() : null })
+      .eq("id", id);
+    if (error) return fail(error.message);
+
+    refreshPublicSite(contentTags.archive);
     return ok();
   });
 }

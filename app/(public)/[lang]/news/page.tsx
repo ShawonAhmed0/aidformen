@@ -23,7 +23,11 @@ export default async function MediaCenterPage({
   searchParams,
 }: {
   params: Promise<{ lang: string }>;
-  searchParams: Promise<{ section?: string | string[]; type?: string | string[] }>;
+  searchParams: Promise<{
+    section?: string | string[];
+    type?: string | string[];
+    topic?: string | string[];
+  }>;
 }) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
