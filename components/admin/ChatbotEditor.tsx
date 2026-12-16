@@ -11,6 +11,8 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { BilingualField } from "./BilingualField";
+import { ChatArticleLinksField, articleLinkRows } from "./ChatArticleLinksField";
+import { readArticleLinks } from "@/lib/chat/article-links";
 import { useAdminLocale } from "./AdminLocale";
 import {
     chatModelConfig,
@@ -44,6 +46,9 @@ const copy = {
             "এইড ফর মেন ফাউন্ডেশন কী করে…\n\nসেবা:\n- আইনি পরামর্শের জন্য প্যানেল আইনজীবী\n- …\n\nযোগাযোগ: …\nঅফিস সময়: …",
         briefEn: "ব্রিফ (English)",
         briefEnHelper: "খালি রাখলে ইংরেজি সাইটেও উপরের বাংলা ব্রিফ ব্যবহার হবে।",
+        articlesTitle: "আর্টিকেল লিঙ্ক — সমস্যার ধরন অনুযায়ী",
+        articlesDescription:
+            "কেউ যে ধরনের সমস্যার কথা বললে, চ্যাট সেই ধরনের সর্বোচ্চ দুটি লিঙ্ক দিতে পারে। শুধু এই ওয়েবসাইটের পাতা; ভাষা (/bn বা /en) চ্যাট নিজেই ঠিক করে নেয়।",
         presentationTitle: "উপস্থাপনা",
         presentationDescription: "চ্যাট উইন্ডোতে যা দেখা যাবে।",
         botName: "চ্যাটের নাম",
@@ -92,6 +97,9 @@ const copy = {
             "What Aid For Men Foundation does…\n\nServices:\n- Panel lawyers for legal advice\n- …\n\nContact: …\nOffice hours: …",
         briefEn: "Brief (English)",
         briefEnHelper: "Leave empty to use the Bengali brief above on the English site too.",
+        articlesTitle: "Article links by problem type",
+        articlesDescription:
+            "When a visitor describes a problem of one of these types, the chat may offer up to two of its links. Pages on this website only; the chat picks the language (/bn or /en) itself.",
         presentationTitle: "Presentation",
         presentationDescription: "What appears in the chat window.",
         botName: "Chat name",
@@ -175,6 +183,9 @@ export function ChatbotEditor({
         max_turns: String(settings?.max_turns ?? 12),
         history_retention_days: String(settings?.history_retention_days ?? 365),
     });
+    const [articles, setArticles] = useState(() =>
+        articleLinkRows(readArticleLinks(settings?.article_links))
+    );
     // Null in the database means chats are never deleted.
     const [keepForever, setKeepForever] = useState(
         settings ? settings.history_retention_days == null : true
@@ -197,6 +208,10 @@ export function ChatbotEditor({
         for (const [key, value] of Object.entries(form)) body.append(key, value);
         body.append("is_enabled", String(enabled));
         body.append("keep_forever", String(keepForever));
+        body.append(
+            "article_links",
+            JSON.stringify(articles.map(({ category, title, title_en, url }) => ({ category, title, title_en, url })))
+        );
 
         startTransition(async () => {
             const result = await updateChatbotSettings(body);
@@ -284,6 +299,10 @@ export function ChatbotEditor({
                         />
                     )}
                 </Field>
+            </Panel>
+
+            <Panel title={t.articlesTitle} description={t.articlesDescription}>
+                <ChatArticleLinksField rows={articles} onChange={setArticles} />
             </Panel>
 
             <Panel

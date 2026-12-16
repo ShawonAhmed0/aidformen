@@ -14,6 +14,7 @@ import {
   refreshPublicSite,
 } from "./shared";
 import { contentTags } from "@/lib/content/cache";
+import { parseArticleLinks } from "@/lib/chat/article-links";
 
 export async function updateChatbotSettings(formData: FormData) {
   return guarded(async () => {
@@ -39,6 +40,15 @@ export async function updateChatbotSettings(formData: FormData) {
       return fail("চ্যাট হিস্ট্রি ৭ থেকে ৩৬৫০ দিন রাখা যাবে, অথবা কখনো মুছবেন না বেছে নিন।");
     }
 
+    let drafts: unknown = [];
+    try {
+      drafts = JSON.parse(String(formData.get("article_links") ?? "[]"));
+    } catch {
+      return fail("আর্টিকেল লিঙ্কগুলো পড়া যায়নি।");
+    }
+    const articles = parseArticleLinks(drafts);
+    if (!articles.ok) return fail(articles.error);
+
     const { error } = await auth.supabase.from("chatbot_settings").upsert({
       id: true,
       is_enabled: isEnabled,
@@ -53,6 +63,7 @@ export async function updateChatbotSettings(formData: FormData) {
       model: requiredText(formData, "model", "মডেল", 60),
       max_turns: maxTurns,
       history_retention_days: retentionDays,
+      article_links: articles.links,
     });
 
     if (error) return fail(error.message);

@@ -295,6 +295,7 @@ const bn = {
     docLimit: "এই চ্যাটে সর্বোচ্চ ১০টি নথি পাঠানো যায়।",
     docUnreadable: "শুধু ছবি বা PDF ফাইল পাঠানো যায়।",
     docError: "নথি পাঠানো যায়নি। আবার চেষ্টা করুন।",
+    opensInNewTab: "নতুন ট্যাবে খুলবে",
   },
   common: {
     required: "(আবশ্যক)",
@@ -589,6 +590,7 @@ const en = {
     docLimit: "A chat can hold up to 10 documents.",
     docUnreadable: "Only photos or PDF files can be sent.",
     docError: "Couldn't send the document. Please try again.",
+    opensInNewTab: "opens in a new tab",
   },
   common: {
     required: "(required)",

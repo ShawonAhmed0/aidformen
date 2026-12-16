@@ -14,6 +14,21 @@ export type ChatbotSettings = {
   max_turns: number;
   /** Days before a chat is deleted; null keeps chats indefinitely. */
   history_retention_days: number | null;
+  /**
+   * Articles the chat may suggest (migration 0033). Untyped on purpose: read
+   * it through `readArticleLinks` (lib/chat/article-links.ts), which also
+   * copes with a cached row from before the column existed.
+   */
+  article_links?: unknown;
+};
+
+/** One article the chat may suggest for a problem type. */
+export type ChatArticleLink = {
+  category: ChatCategoryId;
+  title: string;
+  title_en: string | null;
+  /** A page on this site without its /bn or /en prefix, e.g. "/news/kabin". */
+  path: string;
 };
 
 /** Private admin-only history row. The per-session token never leaves the API. */

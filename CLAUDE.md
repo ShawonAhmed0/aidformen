@@ -496,6 +496,17 @@ parsing those components as sRGB gives a confidently wrong answer.
 - Replies render through `components/chat/ChatMarkdown.tsx` — a tiny renderer
   for the subset the model emits. React nodes only, never
   `dangerouslySetInnerHTML`.
+- **Article links** (`chatbot_settings.article_links`, migration 0033): up to
+  ten per problem type (`chatCategories`), edited on `/admin/chatbot`. Pages
+  on this site only, stored without the `/bn`|`/en` prefix
+  (`siteArticlePath`, `lib/chat/article-links.ts`). Every link goes into the
+  prompt grouped by type and the model picks: the stored category is tagged
+  after the reply, too late to choose by. `ChatMarkdown` makes
+  `[title](path)` clickable only when the path is on that list (new tab: the
+  chat lives only in page memory); anything else stays plain text. With no
+  links the prompt is exactly what it was before (`lib/chat/prompt.ts`).
+  Each link adds ~100 input tokens to every message (~$0.10 per 1000
+  messages on Haiku 4.5); a full 80 is ~8k tokens.
 
 ### Intake and the Problem feed
 

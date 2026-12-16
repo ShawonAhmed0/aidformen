@@ -5,6 +5,7 @@ import Navbar from "@/components/NavBar";
 import { NavigationProgress } from "@/components/NavigationProgress";
 import Footer from "@/components/Footer";
 import { ChatWidget } from "@/components/chat/ChatWidget";
+import { readArticleLinks } from "@/lib/chat/article-links";
 import { Document } from "@/app/document";
 import { getDictionary } from "@/lib/i18n/dictionary";
 import { getSiteSettings } from "@/lib/content/queries";
@@ -110,6 +111,7 @@ export default async function PublicLayout({
             greeting={pick(lang, chatbot.greeting, chatbot.greeting_en)}
             disclaimer={pick(lang, chatbot.disclaimer, chatbot.disclaimer_en)}
             historyRetentionDays={chatbot.history_retention_days ?? null}
+            articlePaths={readArticleLinks(chatbot.article_links).map((link) => link.path)}
             labels={t.chat}
           />
         )}

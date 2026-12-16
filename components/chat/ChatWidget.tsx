@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import {
     ArrowRight,
@@ -57,6 +57,8 @@ type ChatWidgetProps = {
     disclaimer: string;
     /** Null when chats are never deleted: then no time limit is promised. */
     historyRetentionDays: number | null;
+    /** Locale-less paths of the admin's article links: the only reply links made clickable. */
+    articlePaths: string[];
     labels: {
         open: string;
         openPrompt: string;
@@ -91,6 +93,7 @@ type ChatWidgetProps = {
         docLimit: string;
         docUnreadable: string;
         docError: string;
+        opensInNewTab: string;
     };
 };
 
@@ -100,6 +103,7 @@ export function ChatWidget({
     greeting,
     disclaimer,
     historyRetentionDays,
+    articlePaths,
     labels,
 }: ChatWidgetProps) {
     const [open, setOpen] = useState(false);
@@ -124,6 +128,15 @@ export function ChatWidget({
     const inputRef = useRef<HTMLTextAreaElement>(null);
     const panelRef = useRef<HTMLDivElement>(null);
     const abortRef = useRef<AbortController | null>(null);
+
+    const links = useMemo(
+        () => ({
+            links: new Set(articlePaths),
+            locale,
+            newTabLabel: labels.opensInNewTab,
+        }),
+        [articlePaths, locale, labels.opensInNewTab]
+    );
 
     useEffect(() => {
         listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
@@ -528,7 +541,7 @@ export function ChatWidget({
                                             )}
                                         >
                                             {message.role === "assistant" ? (
-                                                <ChatMarkdown content={message.content} />
+                                                <ChatMarkdown content={message.content} links={links} />
                                             ) : (
                                                 message.content
                                             )}
