@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { JoinForm } from "@/components/members/JoinForm";
-import { Card } from "@/components/ui/card";
 import { Container } from "@/components/ui/container";
 import { getMembershipSettings } from "@/lib/content/members";
 import { isLocale } from "@/lib/i18n/config";
@@ -25,20 +24,22 @@ export default async function JoinPage({ params }: { params: Promise<{ lang: str
 
   return (
     <main className="bg-surface-sunken">
-      <Container className="flex justify-center py-12 sm:py-16">
-        <Card padded="lg" elevation="md" className="w-full max-w-lg">
-          <div className="flex flex-col items-center text-center">
-            <Image src="/logo (1).png" alt="" width={60} height={60} priority className="size-15 object-contain" />
-            <h1 className="mt-4 text-3xl text-brand-800">{t.title}</h1>
-            <p className="mt-2 text-sm text-ink-500">{t.subtitle}</p>
-          </div>
+      <Container className="py-10 sm:py-14">
+        <div className="mx-auto max-w-6xl">
+          <header className="flex items-center gap-4">
+            <Image src="/logo (1).png" alt="" width={60} height={60} priority className="size-14 shrink-0 object-contain sm:size-15" />
+            <div className="min-w-0">
+              <h1 className="text-2xl text-brand-800 sm:text-3xl">{t.title}</h1>
+              <p className="mt-1 text-sm text-ink-500">{t.subtitle}</p>
+            </div>
+          </header>
           <div className="mt-8">
             {/* The chosen plan comes from ?plan=, read in the browser so the page stays static. */}
             <Suspense>
               <JoinForm locale={lang} settings={settings} />
             </Suspense>
           </div>
-        </Card>
+        </div>
       </Container>
     </main>
   );

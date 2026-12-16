@@ -312,6 +312,20 @@ Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
   `profession`, `role`, `standing=paid`, `district=none`. The filter form is
   keyed on the query, or its uncontrolled selects keep stale values after a
   click in the table.
+- Its stat cards draw `Sparkline`s (`components/admin/Sparkline.tsx`, plain
+  SVG) from `member_growth()`, not from the member list, which the API caps
+  at 1000 rows. "Quick finds" chips and the status pills above the table
+  only set the existing `role` / `segment` / `standing` filters. The table
+  shows from `lg`, with district and roles columns from `xl`; below `lg` the
+  older list stays. A row with a pending payment links to
+  `/admin/members/payments#payment-<id>`.
+- The pending tab of `/admin/members/payments` is `PaymentReview`: the
+  applicant, a thumbnail of their proof of identity (signed in one batch by
+  `getPaymentQueue`, pending only), the payment, and `MemberCardPreview`,
+  the card front drawn by the same `drawIdCard` as the member's own card,
+  with the member ID masked until approval. Approve / reject are still
+  `PaymentReviewActions`; there is no one-click approve from the list,
+  since approval hands out the next member number.
 - The admin header shows the 30-day count to admins only (one `head` count
   in the layout; RLS gives editors 0).
 - Not built yet: follow-up status and notes, priority score, coordinator
@@ -325,9 +339,14 @@ Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
   needs its type. `saveMemberProfile` refuses a profile without a photo; the
   profile form asks for it too, since it is where a failed sign-up finishes.
 - The document lives in the private `member-documents` bucket under
-  `<uid>/…`, opened by signed link (admin member page, the member's own
-  "View"). A CHECK keeps the stored path in the member's own folder. Never
+  `<uid>/…`, opened by signed link (admin member page, the payment queue,
+  the member's own "View"). A CHECK keeps the stored path in the member's own folder. Never
   on the card, the verify page or the exports.
+- `JoinForm` is numbered section cards beside a sticky "your member
+  profile" preview (`JoinPreview`). The fields stay uncontrolled: the form's
+  `onChange` reads the few values the preview shows, and `DistrictPicker`
+  reports its choice through `onChange` (its hidden input fires no event).
+  The preview never shows a member ID or "verified": both come with approval.
 - Uploads need a signed-in folder, so `JoinForm` keeps the picked files in
   state and uploads them **after** `signUp` (email confirmation is off; if it
   is turned on, the profile form collects them later). The file inputs have

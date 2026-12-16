@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { PaymentCard } from "@/components/admin/PaymentCard";
+import { PaymentReview } from "@/components/admin/PaymentReview";
 import { getPaymentQueue } from "@/lib/content/members";
 import { getAdminLocale } from "@/lib/i18n/admin-server";
 import { paymentStatuses, type PaymentStatus } from "@/lib/types/members";
@@ -36,7 +37,8 @@ export default async function AdminMemberPaymentsPage({
   const result = await getPaymentQueue(status);
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    // The queue is laid out wide, beside the card preview; the history stays a narrow list.
+    <div className={cn("mx-auto space-y-6", status === "pending" ? "max-w-6xl" : "max-w-4xl")}>
       <div>
         <h1 className="text-2xl tracking-tight text-ink-900">{t.title}</h1>
         <p className="mt-1.5 text-sm text-ink-500">{t.intro}</p>
@@ -64,6 +66,19 @@ export default async function AdminMemberPaymentsPage({
         <p className="rounded-xl border border-dashed border-ink-300 bg-surface px-4 py-10 text-center text-sm text-ink-500">
           {t.empty[status]}
         </p>
+      ) : status === "pending" ? (
+        <div className="space-y-6">
+          {result.payments.map((payment, i, all) => (
+            <PaymentReview
+              key={payment.id}
+              payment={payment}
+              locale={locale}
+              index={i}
+              total={all.length}
+              nextId={all[i + 1]?.id ?? null}
+            />
+          ))}
+        </div>
       ) : (
         <div className="space-y-4">
           {result.payments.map((payment) => (

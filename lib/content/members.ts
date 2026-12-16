@@ -14,6 +14,7 @@ import {
   MEMBER_DOCUMENT_BUCKET,
   MEMBER_PAYMENT_BUCKET,
   memberStanding,
+  type MemberPlan,
   type MemberRow,
   type MembershipSettings,
   type MemberStanding,
@@ -118,6 +119,9 @@ export async function getMyMembership(): Promise<MyMembership | null> {
 export type MemberListRow = MemberRow & {
   standing: MemberStanding;
   pendingPayment: boolean;
+  /** The payment waiting for a check (one at most per member), for a link to it. */
+  pendingPaymentId: string | null;
+  pendingPlan: MemberPlan | null;
   tags: MemberTag[];
   /** Registered within the rolling NEW_MEMBER_DAYS window. */
   isNew: boolean;
@@ -195,9 +199,14 @@ export async function getAllMembers(): Promise<{ ok: true; members: MemberListRo
     rows.push(...((data as MemberRow[] | null) ?? []));
     if (!data || data.length < PAGE) break;
   }
-  const { data: pending } = await supabase.from("member_payments").select("member_id").eq("status", "pending");
+  const { data: pending } = await supabase
+    .from("member_payments")
+    .select("id, member_id, plan")
+    .eq("status", "pending");
 
-  const waiting = new Set((pending ?? []).map((row) => row.member_id as string));
+  const waiting = new Map(
+    ((pending ?? []) as { id: string; member_id: string; plan: MemberPlan }[]).map((row) => [row.member_id, row])
+  );
   const now = Date.now();
   return {
     ok: true,
@@ -205,6 +214,8 @@ export async function getAllMembers(): Promise<{ ok: true; members: MemberListRo
       ...member,
       standing: memberStanding(member, now),
       pendingPayment: waiting.has(member.id),
+      pendingPaymentId: waiting.get(member.id)?.id ?? null,
+      pendingPlan: waiting.get(member.id)?.plan ?? null,
       tags: memberTags(member),
       isNew: isNewMember(member, now),
     })),
@@ -257,9 +268,37 @@ export function filterMembers(members: MemberListRow[], filters: MemberFilters) 
   });
 }
 
+/** What the review needs to judge an application without opening the member page. */
+const QUEUE_MEMBER_COLUMNS =
+  "id, full_name, full_name_en, phone, email, member_code, plan, expires_at, photo_url, district, blood_group, designation, designation_en, profession, profession_other, interests, id_document_type, id_document_path";
+
+export type QueueMember = Pick<
+  MemberRow,
+  | "id"
+  | "full_name"
+  | "full_name_en"
+  | "phone"
+  | "email"
+  | "member_code"
+  | "plan"
+  | "expires_at"
+  | "photo_url"
+  | "district"
+  | "blood_group"
+  | "designation"
+  | "designation_en"
+  | "profession"
+  | "profession_other"
+  | "interests"
+  | "id_document_type"
+  | "id_document_path"
+>;
+
 export type PaymentWithMember = PaymentRow & {
-  member: Pick<MemberRow, "id" | "full_name" | "phone" | "member_code" | "plan" | "expires_at"> | null;
+  member: QueueMember | null;
   screenshotUrl: string | null;
+  /** One-hour link to the member's proof of identity; pending payments only. */
+  idDocumentUrl: string | null;
 };
 
 /** One-hour links: the screenshots live in a private bucket. */
@@ -282,7 +321,7 @@ export async function getPaymentQueue(
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("member_payments")
-    .select("*, member:members(id, full_name, phone, member_code, plan, expires_at)")
+    .select(`*, member:members(${QUEUE_MEMBER_COLUMNS})`)
     .eq("status", status)
     // The queue reads oldest first; the history newest first.
     .order("created_at", { ascending: status === "pending" })
@@ -291,7 +330,24 @@ export async function getPaymentQueue(
     console.warn("[members] payments:", error.message);
     return { ok: false };
   }
-  return { ok: true, payments: await withScreenshotLinks((data as PaymentWithMember[] | null) ?? []) };
+  const rows = await withScreenshotLinks((data as Omit<PaymentWithMember, "screenshotUrl" | "idDocumentUrl">[] | null) ?? []);
+
+  // Only the queue opens documents, and in one request rather than one per row.
+  const documents = status === "pending"
+    ? rows.map((row) => row.member?.id_document_path).filter((path): path is string => Boolean(path))
+    : [];
+  const signed = documents.length
+    ? (await supabase.storage.from(MEMBER_DOCUMENT_BUCKET).createSignedUrls(documents, 3600)).data ?? []
+    : [];
+  const links = new Map(signed.map((entry) => [entry.path, entry.signedUrl]));
+
+  return {
+    ok: true,
+    payments: rows.map((row) => ({
+      ...row,
+      idDocumentUrl: (row.member?.id_document_path && links.get(row.member.id_document_path)) || null,
+    })),
+  };
 }
 
 export async function getPendingPaymentCount(): Promise<number> {

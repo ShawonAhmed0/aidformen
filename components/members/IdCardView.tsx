@@ -46,7 +46,7 @@ const swatches = {
   white: "text-white",
 } as const satisfies Record<keyof CardTheme["colors"], string>;
 
-function readTheme(root: HTMLElement): CardTheme {
+export function readTheme(root: HTMLElement): CardTheme {
   const colors = {} as CardTheme["colors"];
   for (const key of Object.keys(swatches) as (keyof typeof swatches)[]) {
     const el = root.querySelector<HTMLElement>(`[data-swatch="${key}"]`);
@@ -57,6 +57,19 @@ function readTheme(root: HTMLElement): CardTheme {
     return el ? getComputedStyle(el).fontFamily : "sans-serif";
   };
   return { colors, display: font("[data-font=display]"), sans: font("[data-font=sans]") };
+}
+
+/** Hidden token swatches the card reads its colours and fonts from. */
+export function CardThemeProbe({ probeRef }: { probeRef: React.Ref<HTMLDivElement> }) {
+  return (
+    <div ref={probeRef} aria-hidden="true" className="pointer-events-none absolute size-0 overflow-hidden opacity-0">
+      {Object.entries(swatches).map(([key, cls]) => (
+        <span key={key} data-swatch={key} className={cls} />
+      ))}
+      <span data-font="display" className="font-display" />
+      <span data-font="sans" className="font-sans" />
+    </div>
+  );
 }
 
 function save(blob: Blob, name: string) {
@@ -151,13 +164,7 @@ export function IdCardView({ data, labels, fileName }: { data: CardData; labels:
 
   return (
     <div className="space-y-6">
-      <div ref={themeRoot} aria-hidden="true" className="pointer-events-none absolute size-0 overflow-hidden opacity-0">
-        {Object.entries(swatches).map(([key, cls]) => (
-          <span key={key} data-swatch={key} className={cls} />
-        ))}
-        <span data-font="display" className="font-display" />
-        <span data-font="sans" className="font-sans" />
-      </div>
+      <CardThemeProbe probeRef={themeRoot} />
 
       {failed ? (
         <p role="alert" className="rounded-lg border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger">
