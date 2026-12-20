@@ -193,6 +193,9 @@ export async function saveMemberProfile(form: FormData): Promise<ActionResult> {
       return fail(say(lang, "পেশার নাম অনেক বড়।", "The profession is too long."));
     }
     const knownRoles = new Set<string>(memberRoles.map((r) => r.id));
+    // Asked on the join form only: left out when absent, so saving the
+    // profile form later never erases it.
+    const remarks = optionalText(form, "remarks", 500);
 
     const fields = {
       full_name: fullName,
@@ -209,6 +212,7 @@ export async function saveMemberProfile(form: FormData): Promise<ActionResult> {
         .filter((id, index, all) => knownRoles.has(id) && all.indexOf(id) === index),
       nid,
       address: optionalText(form, "address", 500),
+      ...(remarks ? { remarks } : {}),
       photo_url: photoUrl,
       id_document_type: idPath && isIdDocumentType(idType) ? idType : null,
       id_document_path: idPath || null,

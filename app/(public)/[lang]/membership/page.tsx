@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Check, ShieldCheck } from "lucide-react";
+import { Check, Minus, ShieldCheck } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -67,6 +67,12 @@ export default async function MembershipPage({ params }: { params: Promise<{ lan
                       {point}
                     </li>
                   ))}
+                  {plan === "free" && (
+                    <li className="flex items-start gap-2 text-sm text-ink-500">
+                      <Minus className="mt-1 size-4 shrink-0" aria-hidden="true" />
+                      {t.plans.free.without}
+                    </li>
+                  )}
                 </ul>
                 <Link
                   href={`/${lang}/join?plan=${plan}`}

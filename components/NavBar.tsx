@@ -51,6 +51,9 @@ export default function Navbar({ locale, t, settings }: NavbarProps) {
         };
     }, [isOpen]);
 
+    // The membership form is a letterhead pad with its own header (MembershipPad).
+    if (pathname === `/${locale}/join`) return null;
+
     const navLinks = [
         { name: t.nav.home, href: `/${locale}` },
         { name: t.nav.about, href: `/${locale}/about` },

@@ -274,6 +274,8 @@ export type MemberRow = {
   interests: string[] | null;
   nid: string | null;
   address: string | null;
+  /** What they wrote under "Comments" on the join form (migration 0034). */
+  remarks?: string | null;
   photo_url: string | null;
   /** Which document the uploaded identity photo is (migration 0028). */
   id_document_type: IdDocumentType | null;

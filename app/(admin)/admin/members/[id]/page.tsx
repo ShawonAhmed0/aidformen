@@ -45,6 +45,7 @@ const copy = {
     email: "ইমেইল",
     nid: "NID",
     address: "ঠিকানা",
+    remarks: "মন্তব্য",
     idDocument: "পরিচয়ের প্রমাণ",
     openDocument: "খুলুন",
     noDocument: "দেওয়া হয়নি",
@@ -78,6 +79,7 @@ const copy = {
     email: "Email",
     nid: "NID",
     address: "Address",
+    remarks: "Comments",
     idDocument: "Proof of identity",
     openDocument: "Open",
     noDocument: "Not given",
@@ -223,6 +225,7 @@ export default async function AdminMemberPage({ params }: { params: Promise<{ id
             {row(t.email, member.email && <a href={`mailto:${member.email}`} className="text-brand-700 hover:underline">{member.email}</a>)}
             {row(t.nid, member.nid && <span className="tabular-nums">{member.nid}</span>)}
             {row(t.address, member.address && <span className="whitespace-pre-line">{member.address}</span>)}
+            {row(t.remarks, member.remarks && <span className="whitespace-pre-line">{member.remarks}</span>)}
             {row(
               t.idDocument,
               idDocumentUrl ? (

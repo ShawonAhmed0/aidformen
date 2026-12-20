@@ -342,11 +342,23 @@ Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
   `<uid>/…`, opened by signed link (admin member page, the payment queue,
   the member's own "View"). A CHECK keeps the stored path in the member's own folder. Never
   on the card, the verify page or the exports.
-- `JoinForm` is numbered section cards beside a sticky "your member
-  profile" preview (`JoinPreview`). The fields stay uncontrolled: the form's
-  `onChange` reads the few values the preview shows, and `DistrictPicker`
-  reports its choice through `onChange` (its hidden input fires no event).
-  The preview never shows a member ID or "verified": both come with approval.
+- **`/join` is a letterhead pad** (`MembershipPad`): bound top edge, logo,
+  foundation name, contact details from `site_settings`, date line, then the
+  form on the same sheet. `NavBar` returns null on that path, so the pad
+  carries the link home (the logo) and the language switch. The date is read
+  in the browser (`PadDate`): the page is static.
+- `JoinForm` is ruled sections beside a sticky draft slip (`JoinPreview`),
+  side by side from `xl` only; below that the slip sits above the submit
+  button. The fields stay uncontrolled: the form's `onChange` reads the few
+  values the slip shows, and `DistrictPicker` reports its choice through
+  `onChange` (its hidden input fires no event). The slip never shows a member
+  ID, a receipt number or "verified": those come with approval.
+- Photo, proof and receipt are `UploadRow`s; the profile form keeps its own
+  `PhotoPicker` / `IdDocumentPicker`. Both forms share `ProfessionField` and
+  `RoleChips` (`InvolvementFields` is the two together).
+- **Comments** on the form are `members.remarks` (migration 0034), shown on the
+  admin member page. `saveMemberProfile` sends the column only when something
+  was written, so the profile form, which doesn't ask, never erases it.
 - Uploads need a signed-in folder, so `JoinForm` keeps the picked files in
   state and uploads them **after** `signUp` (email confirmation is off; if it
   is turned on, the profile form collects them later). The file inputs have
@@ -354,7 +366,7 @@ Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
 - A paid plan pays **on the join form** by the Bangla QR (BRAC Bank
   PaySmart; any bKash/Nagad/bank app scans it) once
   `membership_settings.qr_image_url` or `pay_to_number` is set: app used and
-  TrxID required, payer number optional, no screenshot (`context=join` lets
+  TrxID required, payer number and receipt optional (`context=join` lets
   `submitMemberPayment` skip it; the account page's payment form still
   requires one). Without either the block is hidden and payment happens from
   `/account?pay=…` as before. Set them in `/admin/members/settings`, not by
