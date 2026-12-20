@@ -364,12 +364,15 @@ export function isExpiringSoon(
 }
 
 /**
- * A free account is opened without a photo or profession; both are needed
- * before its first payment, which is what leads to an ID card. Someone who
- * already has a member ID is never held up, so renewals always go through.
+ * A free account is opened without a photo, proof of identity, blood group or
+ * profession; all four are needed before its first payment, which is what
+ * leads to an ID card. Someone who already has a member ID is never held up,
+ * so renewals always go through.
  */
-export function needsCardDetails(member: Pick<MemberRow, "member_code" | "photo_url" | "profession">) {
-  return !member.member_code && !(member.photo_url && member.profession);
+export function needsCardDetails(
+  member: Pick<MemberRow, "member_code" | "photo_url" | "profession" | "blood_group" | "id_document_path">
+) {
+  return !member.member_code && !(member.photo_url && member.profession && member.blood_group && member.id_document_path);
 }
 
 /** A card is issued to members who have an ID and are in good standing. */

@@ -79,7 +79,7 @@ export function RoleChips({ locale, roles }: { locale: Lang; roles?: readonly st
 
   return (
     <fieldset>
-      <legend className="text-sm font-medium text-ink-800">{t.roles}</legend>
+      <legend className="text-sm font-medium text-ink-700">{t.roles}</legend>
       <p className="mt-0.5 text-xs text-ink-500">{t.rolesHelp}</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {memberRoles.map((role) => (
@@ -116,15 +116,26 @@ export function InvolvementFields({
   profession,
   professionOther,
   roles,
+  required,
+  error,
 }: {
   locale: Lang;
   profession?: string | null;
   professionOther?: string | null;
   roles?: readonly string[] | null;
+  /** Both about the profession. */
+  required?: boolean;
+  error?: string;
 }) {
   return (
     <div className="space-y-5">
-      <ProfessionField locale={locale} profession={profession} professionOther={professionOther} />
+      <ProfessionField
+        locale={locale}
+        profession={profession}
+        professionOther={professionOther}
+        required={required}
+        error={error}
+      />
       <RoleChips locale={locale} roles={roles} />
     </div>
   );

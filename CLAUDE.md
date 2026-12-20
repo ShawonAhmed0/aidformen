@@ -334,28 +334,39 @@ Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
 ### Joining: photo, proof of identity, bKash (migration 0028)
 
 - **A free account is four fields** (name, mobile, email, password with a
-  Show button). Photo, profession and roles are asked only on a paid plan,
-  since the photo is for the ID card. Someone upgrading must add photo and
-  profession first: `needsCardDetails` swaps the account page's payment form
-  for a link to the profile, and `submitMemberPayment` refuses without them.
-  Anyone who already has a member ID is never held up by it.
-  `saveMemberProfile` allows no photo only for a free account that never had
-  one.
-- A **proof of identity** (NID, passport or birth certificate:
-  `id_document_type` + `id_document_path`) is **optional** (the client turned
-  the requirement off); one that is given needs its type.
+  Show button). **A paid plan also requires** profession, blood group, photo,
+  proof of identity, TrxID and the payment receipt (client's rule, Dec 2026);
+  district, roles, payer number and comments stay optional. Someone upgrading
+  must add photo, profession, blood group and proof of identity first:
+  `needsCardDetails` swaps the account page's payment form for a link to the
+  profile, and `submitMemberPayment` refuses without them. Anyone who already
+  has a member ID is never held up by it, and a member from before the rule
+  can still save their profile without; what has been given can be changed but
+  not removed (`saveMemberProfile`). `/account?pay=<plan>` marks these fields
+  required on the profile form of someone who still needs them.
+- **Every "Membership" link opens `/join`** (nav, footer, homepage button via
+  the retired `/register` in `localizeHref`, login page), not `/membership`.
+  So `JoinForm` shows a bar to `/account` when the
+  visitor is already signed in (read in the browser; the page stays static).
+- A **proof of identity** is an NID, passport or birth certificate
+  (`id_document_type` + `id_document_path`). NID is preselected; the other two
+  are for people without one.
 - The document lives in the private `member-documents` bucket under
   `<uid>/…`, opened by signed link (admin member page, the payment queue,
   the member's own "View"). A CHECK keeps the stored path in the member's own folder. Never
   on the card, the verify page or the exports.
-- **`/join` is a sheet on a pad** (`MembershipPad`): bound top edge, small
-  logo, title, language switch, then the form. The client had the letterhead
-  and the live draft profile taken out to shorten it; don't bring them back.
-  `NavBar` returns null on that path, so the logo is the way home.
+- **`/join` is a sheet on a pad** (`MembershipPad`) over a teal band engraved
+  with a banknote rosette (`Guilloche`, drawn from maths): small logo, title,
+  language switch, then the form. `PlanPicker` shows each plan with its card
+  in miniature. `PadSection` puts the section name left of its fields from
+  `lg` and ticks it once its required fields are filled (`readProgress`). The
+  client had the letterhead and the live draft profile taken out to shorten
+  it; don't bring them back. `NavBar` returns null on that path, so the logo
+  is the way home.
 - `JoinForm` is one set of uncontrolled fields, so what was typed survives a
   change of plan. An error clears as soon as its field is edited (`errorOf`).
 - Photo, proof and receipt are `UploadRow`s; the profile form keeps its own
-  `PhotoPicker` / `IdDocumentPicker`. Both forms share `ProfessionField` and
+  photo box and `IdDocumentPicker`. Both forms share `ProfessionField` and
   `RoleChips` (`InvolvementFields` is the two together).
 - **Comments** on the form are `members.remarks` (migration 0034), shown on the
   admin member page. `saveMemberProfile` sends the column only when something
@@ -367,9 +378,9 @@ Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
 - A paid plan pays **on the join form** by the Bangla QR (BRAC Bank
   PaySmart; any bKash/Nagad/bank app scans it) once
   `membership_settings.qr_image_url` or `pay_to_number` is set: app used and
-  TrxID required, payer number and receipt optional (`context=join` lets
-  `submitMemberPayment` skip it; the account page's payment form still
-  requires one). Without either the block is hidden and payment happens from
+  TrxID and receipt required, payer number optional. The form checks the
+  receipt, but `context=join` lets `submitMemberPayment` accept a payment
+  whose receipt failed to upload: by then the money is sent. Without either the block is hidden and payment happens from
   `/account?pay=…` as before. Set them in `/admin/members/settings`, not by
   SQL: the join page reads settings through the public cache.
 - **Submitting ends on the receipt** (`/[lang]/account/receipt/<payment id>`,
@@ -382,6 +393,22 @@ Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
   account has neither and goes to `/account`.
 - In Bengali the member card is "পরিচয়পত্র", so the document is
   "পরিচয়ের প্রমাণ" — keep them apart.
+
+### What each membership includes (`/membership`)
+
+- Opened by the button above the join form. Three panels, each under its card
+  (`CardArt`, CSS in `cqw`, laid out like `drawIdCard`'s front), whose rows
+  line up through `grid-rows-subgrid` from `md`; the full text follows below.
+- The text lives in `lib/i18n/membership-compare.ts`, apart from
+  `membership.ts` so the join form doesn't ship it. The Bengali is the
+  client's wording, kept as written. They say "online member" and "paid
+  member" where the form and card say free and general: the page shows both.
+- **It promises things the site doesn't do yet** (Dec 2026): the app and its
+  notifications, comments by free members (`submit_archive_comment` takes
+  active paid members only), members submitting writing, the change to free
+  after 3 unpaid months (a membership simply lapses on `expires_at`), golden
+  and platinum advisor cards, the special panel, pre-approved posting, and
+  applying as an advisor without paying (the form asks for a donation).
 
 ### No duplicate members (migration 0030)
 

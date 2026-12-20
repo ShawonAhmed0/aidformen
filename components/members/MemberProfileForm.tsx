@@ -45,6 +45,7 @@ export function MemberProfileForm({
   email,
   prefill,
   photoRequired,
+  cardRequired = false,
 }: {
   locale: "bn" | "en";
   member: MemberRow | null;
@@ -53,6 +54,8 @@ export function MemberProfileForm({
   prefill?: Prefill;
   /** Free accounts may go without one: the photo is for the ID card. */
   photoRequired: boolean;
+  /** Finishing a paid sign-up: blood group, profession and proof of identity as well. */
+  cardRequired?: boolean;
 }) {
   const t = membershipCopy[locale].profile;
   const involvement = membershipCopy[locale].involvement;
@@ -66,7 +69,13 @@ export function MemberProfileForm({
   const [docPath, setDocPath] = useState(member?.id_document_path ?? "");
   const [docPicked, setDocPicked] = useState<{ name: string; preview: string | null } | null>(null);
   const [docUploading, setDocUploading] = useState(false);
-  const [errors, setErrors] = useState<{ photo?: string; docType?: string; doc?: string }>({});
+  const [errors, setErrors] = useState<{
+    photo?: string;
+    docType?: string;
+    doc?: string;
+    blood?: string;
+    profession?: string;
+  }>({});
 
   const pickDocument = async (file: File) => {
     const problem = checkMemberFile(file, true, locale);
@@ -115,16 +124,20 @@ export function MemberProfileForm({
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const form = new FormData(event.currentTarget);
     const found = {
       photo: photo || !photoRequired ? undefined : identity.errPhoto,
+      blood: cardRequired && !form.get("blood_group") ? membershipCopy[locale].join.errBlood : undefined,
+      profession: cardRequired && !form.get("profession") ? involvement.errProfession : undefined,
+      doc: cardRequired && !docPath ? identity.errDoc : undefined,
       docType: docPath && !docType ? identity.errDocType : undefined,
     };
     setErrors(found);
-    if (found.photo || found.docType) {
-      toast.error(found.photo ?? found.docType);
+    const first = Object.values(found).find(Boolean);
+    if (first) {
+      toast.error(first);
       return;
     }
-    const form = new FormData(event.currentTarget);
     form.set("locale", locale);
     form.set("photo_url", photo);
     form.set("id_document_path", docPath);
@@ -227,7 +240,7 @@ export function MemberProfileForm({
               />
             )}
           </Field>
-          <Field label={t.bloodGroup}>
+          <Field label={t.bloodGroup} required={cardRequired} error={errors.blood}>
             {(props) => (
               <Select {...props} name="blood_group" defaultValue={member?.blood_group ?? prefill?.blood_group ?? ""}>
                 <option value="">{t.choose}</option>
@@ -256,6 +269,8 @@ export function MemberProfileForm({
           profession={member ? member.profession : prefill?.profession}
           professionOther={member ? member.profession_other : prefill?.profession_other}
           roles={member ? member.interests : prefill?.roles}
+          required={cardRequired}
+          error={errors.profession}
         />
       </section>
 
@@ -303,6 +318,7 @@ export function MemberProfileForm({
           </h4>
           <IdDocumentPicker
             locale={locale}
+            required={cardRequired}
             type={docType}
             onType={(value) => {
               setDocType(value);

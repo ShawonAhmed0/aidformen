@@ -1,15 +1,20 @@
 import Image from "next/image";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 
 import { LocaleSwitcher } from "@/components/LocaleSwitcher";
+import { buttonVariants } from "@/components/ui/button";
+import { Container } from "@/components/ui/container";
 import { membershipCopy } from "@/lib/i18n/membership";
 import type { Locale } from "@/lib/i18n/config";
+import { cn } from "@/lib/utils";
+import { Guilloche } from "./Guilloche";
 
 /**
- * The membership form as a sheet on a pad: a bound top edge, the form's title,
- * and the next sheets showing underneath. The site's nav bar hides itself on
- * this page, so the small logo is the way home and the language switch sits
- * beside the title; nothing else stands between a visitor and the first field.
+ * The membership form as the top sheet of a pad, lying over a teal band
+ * engraved like an ID card. The site's nav bar hides itself on this page, so
+ * the small logo is the way home and the language switch sits beside the
+ * title, with a way to what each membership includes (/membership).
  */
 export function MembershipPad({
   locale,
@@ -23,30 +28,47 @@ export function MembershipPad({
   const t = membershipCopy[locale];
 
   return (
-    <div className="relative mx-auto max-w-3xl pb-3">
-      {/* The sheets underneath. */}
-      <div aria-hidden="true" className="absolute inset-x-3 bottom-0 h-12 rounded-b-lg border border-ink-300 bg-surface shadow-sm" />
-      <div aria-hidden="true" className="absolute inset-x-1.5 bottom-1.5 h-12 rounded-b-lg border border-ink-300 bg-surface" />
+    <div className="relative isolate">
+      <div aria-hidden="true" className="absolute inset-x-0 top-0 -z-10 h-64 overflow-hidden bg-brand-950 sm:h-80">
+        <Guilloche className="absolute -top-28 -right-32 size-104 max-w-none opacity-45 sm:-top-44 sm:-right-24 sm:size-160 lg:right-[max(-6rem,calc(50%-46rem))]" />
+      </div>
 
-      <div className="relative rounded-lg border border-ink-300 bg-surface shadow-md">
-        {/* The bound edge. */}
-        <div aria-hidden="true" className="flex h-5 items-center rounded-t-[7px] bg-brand-800 px-4">
-          <span className="w-full border-t-2 border-dashed border-brand-300" />
-        </div>
-
-        <div className="flex items-center gap-3 px-4 pt-4 sm:px-7">
+      <Container className="max-w-5xl px-3 pb-8 sm:px-6 sm:pb-14 lg:px-6">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-3 px-1 py-4 sm:gap-x-5 sm:pt-9 sm:pb-8">
           <Link href={`/${locale}`} aria-label={t.joinLayout.home} className="shrink-0 rounded-full transition-ui hover:opacity-85">
-            <Image src="/logo (1).png" alt="" width={48} height={48} priority className="size-11 object-contain sm:size-12" />
+            <Image
+              src="/logo (1).png"
+              alt=""
+              width={72}
+              height={72}
+              priority
+              className="size-12 rounded-full object-contain ring-2 ring-white/20 sm:size-18"
+            />
           </Link>
           <div className="min-w-0 flex-1">
-            <h1 className="text-lg leading-snug text-brand-900 sm:text-2xl">{t.join.title}</h1>
-            <p className="hidden text-xs text-ink-600 sm:block">{t.join.subtitle}</p>
+            <h1 className="text-xl leading-snug text-white sm:text-4xl">{t.join.title}</h1>
+            <p className="mt-1 hidden text-sm text-brand-100 sm:block">{t.join.subtitle}</p>
           </div>
-          <LocaleSwitcher locale={locale} label={switchLabel} className="shrink-0" />
+          {/* Beside the title from lg; a row of its own where that would squeeze it. */}
+          <div className="order-last basis-full sm:pl-23 lg:order-none lg:basis-auto lg:pl-0">
+            <Link
+              href={`/${locale}/membership`}
+              className={cn(buttonVariants({ variant: "outlineOnDark" }), "w-full bg-brand-950 px-4 text-sm sm:w-auto")}
+            >
+              {t.joinLayout.compare}
+              <ArrowRight aria-hidden="true" />
+            </Link>
+          </div>
+          <LocaleSwitcher locale={locale} label={switchLabel} className="shrink-0 self-center" />
         </div>
 
-        {children}
-      </div>
+        <div className="relative pb-3">
+          {/* The sheets underneath. */}
+          <div aria-hidden="true" className="absolute inset-x-4 bottom-0 h-16 rounded-b-2xl border border-ink-200 bg-surface shadow-sm" />
+          <div aria-hidden="true" className="absolute inset-x-2 bottom-1.5 h-16 rounded-b-2xl border border-ink-200 bg-surface" />
+          <div className="relative overflow-hidden rounded-2xl bg-surface shadow-xl ring-1 ring-ink-200">{children}</div>
+        </div>
+      </Container>
     </div>
   );
 }

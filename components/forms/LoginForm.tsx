@@ -214,7 +214,7 @@ export function LoginForm({ locale, t }: { locale: Locale; t: Dictionary }) {
                     <p className="mt-6 text-center text-sm text-ink-600">
                         {locale === "bn" ? "এখনো সদস্য নন?" : "Not a member yet?"}{" "}
                         <Link
-                            href={`/${locale}/membership`}
+                            href={`/${locale}/join`}
                             className="font-semibold text-brand-700 hover:underline"
                         >
                             {locale === "bn" ? "সদস্য হোন" : "Become a member"}

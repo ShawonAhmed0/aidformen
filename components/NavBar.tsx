@@ -51,7 +51,7 @@ export default function Navbar({ locale, t, settings }: NavbarProps) {
         };
     }, [isOpen]);
 
-    // The membership form is a letterhead pad with its own header (MembershipPad).
+    // The membership form has its own slim header (MembershipPad).
     if (pathname === `/${locale}/join`) return null;
 
     const navLinks = [
@@ -63,12 +63,15 @@ export default function Navbar({ locale, t, settings }: NavbarProps) {
         { name: t.nav.research, short: t.nav.researchShort, href: `/${locale}/research` },
         { name: t.nav.contact, href: `/${locale}/contact` },
         { name: t.nav.team, href: `/${locale}/team` },
-        { name: t.nav.membership, href: `/${locale}/membership` },
+        { name: t.nav.membership, href: `/${locale}/join` },
     ];
 
     // A section stays highlighted on its own detail pages; home only on itself.
+    // The membership link opens the form; its explaining page counts as the same place.
     const isCurrent = (href: string) =>
-        pathname === href || (href !== `/${locale}` && pathname.startsWith(`${href}/`));
+        pathname === href ||
+        (href !== `/${locale}` && pathname.startsWith(`${href}/`)) ||
+        (href === `/${locale}/join` && pathname === `/${locale}/membership`);
 
     const orgName = pickBrand(
         locale,

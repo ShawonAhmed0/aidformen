@@ -119,7 +119,7 @@ export function CommentComposer({ entryId, locale }: { entryId: string; locale: 
               {t.login}
             </Link>
           )}
-          <Link href={`/${locale}/membership`} className={buttonVariants({ variant: "ghost" })}>
+          <Link href={`/${locale}/${state.kind === "signedOut" ? "join" : "membership"}`} className={buttonVariants({ variant: "ghost" })}>
             {state.kind === "signedOut" ? t.becomeMember : t.renewOrJoin}
           </Link>
         </div>

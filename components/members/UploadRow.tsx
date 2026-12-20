@@ -68,8 +68,9 @@ export function UploadRow({
       </p>
       <div
         className={cn(
-          "flex items-center gap-3 rounded-lg border bg-surface-sunken p-2.5",
-          error ? "border-danger" : "border-ink-200"
+          "flex items-center gap-3 rounded-xl border p-2.5 transition-ui",
+          picked ? "border-success-line bg-success-soft" : "border-dashed bg-surface-sunken",
+          error ? "border-danger" : !picked && "border-ink-300"
         )}
       >
         <span

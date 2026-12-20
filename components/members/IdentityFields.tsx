@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef } from "react";
-import { Camera, ExternalLink, FileText, Loader2, Upload, UserRound } from "lucide-react";
+import { ExternalLink, FileText, Loader2, Upload } from "lucide-react";
 
 import { membershipCopy } from "@/lib/i18n/membership";
 import { idDocumentLabels, idDocumentTypes, type IdDocumentType } from "@/lib/types/members";
@@ -10,14 +10,6 @@ import { Field } from "@/components/ui/field";
 import { Select } from "./Select";
 
 type Lang = "bn" | "en";
-
-/**
- * The file pickers behind the member photo and the proof of identity. They
- * only report the picked file: the join form keeps it until the account
- * exists (uploads need a signed-in folder), the profile form uploads at once.
- * The file inputs carry no `name`, so a form's FormData never drags a photo
- * into a Server Action (1 MB cap).
- */
 
 function FileHint({ id, help, error }: { id: string; help: string; error?: string | null }) {
   return (
@@ -34,77 +26,14 @@ function FileHint({ id, help, error }: { id: string; help: string; error?: strin
   );
 }
 
-export function PhotoPicker({
-  locale,
-  preview,
-  busy,
-  error,
-  onPick,
-}: {
-  locale: Lang;
-  /** An object URL or the stored public URL. */
-  preview: string | null;
-  busy?: boolean;
-  error?: string | null;
-  onPick: (file: File) => void;
-}) {
-  const t = membershipCopy[locale].identity;
-  const id = useId();
-  const input = useRef<HTMLInputElement>(null);
-
-  return (
-    <div className="flex items-center gap-4">
-      <div className="relative size-24 shrink-0 overflow-hidden rounded-xl border border-ink-200 bg-surface-sunken">
-        {preview ? (
-          // Often a local object URL of the picked file, which next/image can't load.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={preview} alt="" className="size-full object-cover" />
-        ) : (
-          <UserRound className="absolute inset-0 m-auto size-10 text-ink-300" aria-hidden="true" />
-        )}
-        {busy && (
-          <span className="absolute inset-0 flex items-center justify-center bg-surface/70">
-            <Loader2 className="size-6 animate-spin text-brand-700" aria-hidden="true" />
-          </span>
-        )}
-      </div>
-      <div className="min-w-0 space-y-2">
-        <span id={`${id}-label`} className="flex items-center gap-1.5 text-sm font-medium text-ink-700">
-          {t.photo}
-          <span className="text-danger" aria-hidden="true">*</span>
-        </span>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={busy}
-          aria-describedby={`${id}-label ${id}-help${error ? ` ${id}-error` : ""}`}
-          aria-invalid={error ? true : undefined}
-          onClick={() => input.current?.click()}
-        >
-          <Camera aria-hidden="true" />
-          {preview ? t.photoChange : t.photoPick}
-        </Button>
-        <FileHint id={id} help={t.photoHelp} error={error} />
-        <input
-          ref={input}
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          className="sr-only"
-          tabIndex={-1}
-          aria-hidden="true"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            if (file) onPick(file);
-          }}
-        />
-      </div>
-    </div>
-  );
-}
-
+/**
+ * The profile form's picker for the proof of identity. It only reports the
+ * picked file; the form uploads it. The file input carries no `name`, so
+ * FormData never drags the file into a Server Action (1 MB cap).
+ */
 export function IdDocumentPicker({
   locale,
+  required,
   type,
   onType,
   picked,
@@ -114,6 +43,7 @@ export function IdDocumentPicker({
   onPick,
 }: {
   locale: Lang;
+  required?: boolean;
   type: IdDocumentType | "";
   onType: (type: IdDocumentType | "") => void;
   /** What is there now: a just-picked file, or the stored one. */
@@ -151,7 +81,11 @@ export function IdDocumentPicker({
       <div className="space-y-2">
         <span id={`${id}-label`} className="flex items-center gap-1.5 text-sm font-medium text-ink-700">
           {t.doc}
-          <span className="font-normal text-ink-500">{t.optional}</span>
+          {required ? (
+            <span className="text-danger" aria-hidden="true">*</span>
+          ) : (
+            <span className="font-normal text-ink-500">{t.optional}</span>
+          )}
         </span>
         <div className="flex flex-wrap items-center gap-2">
           <Button

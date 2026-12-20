@@ -72,6 +72,7 @@ export default async function AccountPage({
                 prefill={mine.prefill}
                 // ?pay= is set when a paid sign-up didn't finish.
                 photoRequired={pay === "general" || pay === "lifetime"}
+                cardRequired={pay === "general" || pay === "lifetime"}
               />
             </div>
           </Card>
@@ -80,6 +81,10 @@ export default async function AccountPage({
     );
   }
 
+  const payingFor = pay === "lifetime" || pay === "general" ? pay : null;
+  // A free member moving to a paid plan: the profile form then asks for what
+  // the card needs, instead of calling it optional.
+  const cardRequired = Boolean(payingFor) && needsCardDetails(member);
   const standing = memberStanding(member);
   const pending = payments.find((p) => p.status === "pending");
   const hasApproved = payments.some((p) => p.status === "approved");
@@ -194,9 +199,12 @@ export default async function AccountPage({
                   <div className="rounded-lg border border-brand-200 bg-brand-50 p-4">
                     <p className="font-semibold text-brand-900">{t.account.cardDetailsTitle}</p>
                     <p className="mt-1 text-sm text-brand-900">{t.account.cardDetailsBody}</p>
-                    <a href="#profile" className={buttonVariants({ size: "md", className: "mt-3" })}>
+                    <Link
+                      href={`/${lang}/account?pay=${payingFor ?? "general"}#profile`}
+                      className={buttonVariants({ size: "md", className: "mt-3" })}
+                    >
                       {t.account.cardDetailsAction}
-                    </a>
+                    </Link>
                   </div>
                 ) : (
                   <PaymentForm
@@ -255,7 +263,13 @@ export default async function AccountPage({
         <Card padded="lg" id="profile" className="scroll-mt-24">
           <h2 className="text-xl text-ink-900">{t.account.profileTitle}</h2>
           <div className="mt-6">
-            <MemberProfileForm locale={lang} member={member} email={mine.email} photoRequired={member.plan !== "free"} />
+            <MemberProfileForm
+              locale={lang}
+              member={member}
+              email={mine.email}
+              photoRequired={member.plan !== "free" || cardRequired}
+              cardRequired={cardRequired}
+            />
           </div>
         </Card>
       </Container>

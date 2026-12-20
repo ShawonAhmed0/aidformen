@@ -114,7 +114,7 @@ export default async function Hero({ locale }: { locale: Locale }) {
     primaryLabel,
     primaryHref: localizeHref(locale, hero?.primary_cta_href, "/about"),
     secondaryLabel,
-    secondaryHref: localizeHref(locale, hero?.secondary_cta_href, "/membership"),
+    secondaryHref: localizeHref(locale, hero?.secondary_cta_href, "/join"),
   };
 
   return (

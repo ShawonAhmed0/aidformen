@@ -170,7 +170,7 @@ export async function saveMemberProfile(form: FormData): Promise<ActionResult> {
 
     const { data: existing } = await supabase
       .from("members")
-      .select("plan, photo_url, id_document_path")
+      .select("plan, photo_url, blood_group, id_document_path")
       .eq("id", user.id)
       .maybeSingle();
 
@@ -182,8 +182,12 @@ export async function saveMemberProfile(form: FormData): Promise<ActionResult> {
     if (!photoUrl && (joiningPaid || existing?.photo_url || (existing && existing.plan !== "free"))) {
       return fail(say(lang, "আপনার ছবি যোগ করুন।", "Add your photo."));
     }
-    // Proof of identity is optional, but a document that is given needs its
-    // type and must sit in the member's own folder.
+    // Blood group and proof of identity: needed to join on a paid plan, and
+    // like the photo, once given they can be changed but not removed (the plan
+    // stays "free" until approval, so it can't tell an applicant apart).
+    // Members from before the rule can still save their profile without.
+    const keeps = (had: unknown) => joiningPaid || Boolean(had);
+    // A document needs its type and must sit in the member's own folder.
     const idPath = (form.get("id_document_path") as string | null)?.trim() ?? "";
     const idType = (form.get("id_document_type") as string | null) ?? "";
     if (idPath && !idPath.startsWith(`${user.id}/`)) {
@@ -193,8 +197,17 @@ export async function saveMemberProfile(form: FormData): Promise<ActionResult> {
       return fail(say(lang, "পরিচয়ের প্রমাণের ধরন বেছে নিন।", "Choose the type of document."));
     }
 
+    if (!idPath && keeps(existing?.id_document_path)) {
+      return fail(
+        say(lang, "NID, পাসপোর্ট বা জন্ম নিবন্ধনের ছবি যোগ করুন।", "Add a photo of your NID, passport or birth certificate.")
+      );
+    }
+
     const district = (form.get("district") as string | null) ?? "";
     const bloodGroup = (form.get("blood_group") as string | null) ?? "";
+    if (!(bloodGroups as readonly string[]).includes(bloodGroup) && keeps(existing?.blood_group)) {
+      return fail(say(lang, "রক্তের গ্রুপ বেছে নিন।", "Choose your blood group."));
+    }
     const profession = (form.get("profession") as string | null) ?? "";
     const professionOther =
       profession === "other" ? ((form.get("profession_other") as string | null) ?? "").trim() : "";
@@ -287,8 +300,8 @@ export async function submitMemberPayment(form: FormData): Promise<ActionResult<
     const amount = intField(form, "amount", 0);
     const trxId = ((form.get("trx_id") as string | null) ?? "").trim().replace(/\s+/g, "");
     const screenshot = ((form.get("screenshot_path") as string | null) ?? "").trim();
-    // At registration the member gives the TrxID only; the account page's
-    // payment form still asks for a screenshot as well.
+    // The join form asks for a screenshot too, but by then the money is sent:
+    // one that fails to upload must not lose the payment, so the TrxID will do.
     const atJoin = form.get("context") === "join";
 
     if (plan === "general" && (months < 1 || months > 12)) {
@@ -306,11 +319,17 @@ export async function submitMemberPayment(form: FormData): Promise<ActionResult<
 
     const { data: member } = await supabase
       .from("members")
-      .select("member_code, photo_url, profession")
+      .select("member_code, photo_url, profession, blood_group, id_document_path")
       .eq("id", user.id)
       .maybeSingle();
     if (member && needsCardDetails(member)) {
-      return fail(say(lang, "আগে প্রোফাইলে আপনার ছবি ও পেশা যোগ করুন।", "First add your photo and profession to your profile."));
+      return fail(
+        say(
+          lang,
+          "আগে প্রোফাইলে আপনার ছবি, NID, রক্তের গ্রুপ ও পেশা যোগ করুন।",
+          "First add your photo, NID, blood group and profession to your profile."
+        )
+      );
     }
 
     const { data: id, error } = await supabase.rpc("submit_member_payment", {
