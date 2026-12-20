@@ -312,8 +312,8 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
       finish(payLater);
       return;
     }
-    toast.success(t.join.paySubmitted);
-    finish(`/${locale}/account`);
+    // The receipt, and the card as it will look once approved.
+    finish(`/${locale}/account${paid.data ? `/receipt/${paid.data.id}` : ""}`);
   };
 
   if (sentEmail) {

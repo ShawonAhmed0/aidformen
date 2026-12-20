@@ -90,13 +90,12 @@ export function PaymentForm({
     form.set("screenshot_path", proof.path);
     setPending(true);
     const result = await submitMemberPayment(form);
-    setPending(false);
     if (!result.ok) {
+      setPending(false);
       toast.error(result.error);
       return;
     }
-    toast.success(t.submitted);
-    setProof(null);
+    router.push(`/${locale}/account${result.data ? `/receipt/${result.data.id}` : ""}`);
     router.refresh();
   };
 

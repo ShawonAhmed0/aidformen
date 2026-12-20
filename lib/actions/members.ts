@@ -275,8 +275,8 @@ const paymentErrors: Record<string, [string, string]> = {
   ],
 };
 
-/** Sends a Bangla QR payment for an admin to verify. */
-export async function submitMemberPayment(form: FormData): Promise<ActionResult> {
+/** Sends a Bangla QR payment for an admin to verify. Returns its id, for the receipt page. */
+export async function submitMemberPayment(form: FormData): Promise<ActionResult<{ id: string }>> {
   const lang = langOf(form);
   return guarded(async () => {
     const { supabase, user } = await signedInUser();
@@ -313,7 +313,7 @@ export async function submitMemberPayment(form: FormData): Promise<ActionResult>
       return fail(say(lang, "আগে প্রোফাইলে আপনার ছবি ও পেশা যোগ করুন।", "First add your photo and profession to your profile."));
     }
 
-    const { error } = await supabase.rpc("submit_member_payment", {
+    const { data: id, error } = await supabase.rpc("submit_member_payment", {
       p_plan: plan,
       p_months: plan === "general" ? months : null,
       p_amount: plan === "lifetime" ? amount : null,
@@ -329,7 +329,7 @@ export async function submitMemberPayment(form: FormData): Promise<ActionResult>
       console.error("[members] submit payment:", error.code, error.message);
       return fail(say(lang, "পেমেন্ট জমা দেওয়া যায়নি। আবার চেষ্টা করুন।", "Could not submit the payment. Please try again."));
     }
-    return ok();
+    return ok({ id: id as string });
   });
 }
 

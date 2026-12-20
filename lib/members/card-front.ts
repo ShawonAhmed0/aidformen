@@ -1,0 +1,71 @@
+import { membershipCopy } from "@/lib/i18n/membership";
+import { districtLabel, type MemberRow } from "@/lib/types/members";
+import type { CardData } from "./id-card";
+
+const dhakaYear = () => new Intl.DateTimeFormat("en", { timeZone: "Asia/Dhaka", year: "numeric" }).format(new Date());
+
+type CardHolder = Pick<
+  MemberRow,
+  | "full_name"
+  | "full_name_en"
+  | "designation"
+  | "designation_en"
+  | "member_code"
+  | "district"
+  | "blood_group"
+  | "photo_url"
+>;
+
+/**
+ * What the front of a member's card says, with blanks where an approval fills
+ * in. For showing only: the printable card, with its QR, is /account/card.
+ */
+export function cardFrontData(
+  member: CardHolder,
+  {
+    locale,
+    lifetime,
+    validUntil = "—",
+    stamp,
+  }: {
+    locale: "bn" | "en";
+    lifetime: boolean;
+    /** Already formatted; left out until there is one. */
+    validUntil?: string;
+    stamp?: string;
+  }
+): CardData {
+  const t = membershipCopy[locale].card;
+  const other = locale === "bn" ? "en" : "bn";
+  const english = locale === "en";
+  return {
+    locale,
+    lifetime,
+    name: english ? member.full_name_en || member.full_name : member.full_name,
+    otherName: (english ? (member.full_name_en ? member.full_name : null) : member.full_name_en) || null,
+    designation: (english ? member.designation_en || member.designation : member.designation) || null,
+    // A renewal keeps its number; a first approval takes the next one.
+    memberCode: member.member_code ?? `AFM-${dhakaYear()}-•••••`,
+    district: districtLabel(member.district, locale),
+    bloodGroup: member.blood_group,
+    validUntil: lifetime ? null : validUntil,
+    photoUrl: member.photo_url,
+    logoUrl: "/logo (1).png",
+    // Only the front is shown, and the QR is on the back.
+    verifyUrl: `/${locale}`,
+    stamp,
+    text: {
+      org: t.org,
+      orgOther: membershipCopy[other].card.org,
+      kind: lifetime ? t.kind.lifetime : t.kind.general,
+      memberId: t.memberId,
+      designation: t.designation,
+      district: t.district,
+      blood: t.blood,
+      validUntil: t.validUntil,
+      lifetimeValid: t.lifetimeValid,
+      scan: t.scan,
+      backNote: t.backNote,
+    },
+  };
+}

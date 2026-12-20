@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { BadgeCheck, BellRing, ChevronRight, Clock, IdCard, UserRound } from "lucide-react";
+import { BadgeCheck, BellRing, ChevronRight, Clock, IdCard, Receipt as ReceiptIcon, UserRound } from "lucide-react";
 
 import { MemberProfileForm } from "@/components/members/MemberProfileForm";
 import { PaymentForm } from "@/components/members/PaymentForm";
@@ -174,6 +174,13 @@ export default async function AccountPage({
             <p className="mt-2 text-sm text-ink-700">
               {t.account.pendingBody(formatTaka(pending.amount, lang), pending.trx_id)}
             </p>
+            <Link
+              href={`/${lang}/account/receipt/${pending.id}`}
+              className={buttonVariants({ variant: "outline", className: "mt-3" })}
+            >
+              <ReceiptIcon aria-hidden="true" />
+              {t.receipt.open}
+            </Link>
           </Card>
         ) : (
           payable.length > 0 && (
@@ -225,12 +232,20 @@ export default async function AccountPage({
                       <p className="text-danger">{t.account.rejectedReason(payment.reject_reason)}</p>
                     )}
                   </div>
-                  <Badge
-                    tone={payment.status === "approved" ? "success" : payment.status === "rejected" ? "danger" : "warning"}
-                    size="sm"
-                  >
-                    {t.account.status[payment.status]}
-                  </Badge>
+                  <div className="flex items-center gap-3">
+                    <Badge
+                      tone={payment.status === "approved" ? "success" : payment.status === "rejected" ? "danger" : "warning"}
+                      size="sm"
+                    >
+                      {t.account.status[payment.status]}
+                    </Badge>
+                    <Link
+                      href={`/${lang}/account/receipt/${payment.id}`}
+                      className="inline-flex min-h-11 items-center font-medium text-brand-700 hover:underline"
+                    >
+                      {t.receipt.openShort}
+                    </Link>
+                  </div>
                 </li>
               ))}
             </ul>

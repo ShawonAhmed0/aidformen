@@ -5,7 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import type { PaymentWithMember } from "@/lib/content/members";
 import type { AdminLocale } from "@/lib/i18n/admin";
 import { formatTaka, membershipCopy } from "@/lib/i18n/membership";
-import type { CardData } from "@/lib/members/id-card";
+import { MemberCardPreview } from "@/components/members/MemberCardPreview";
+import { cardFrontData } from "@/lib/members/card-front";
 import {
   districtLabel,
   idDocumentLabels,
@@ -14,7 +15,6 @@ import {
   professionLabel,
   roleLabel,
 } from "@/lib/types/members";
-import { MemberCardPreview } from "./MemberCardPreview";
 import { PaymentReviewActions } from "./PaymentReviewActions";
 
 const copy = {
@@ -67,45 +67,6 @@ const copy = {
     pending: "To check",
   },
 };
-
-const dhakaYear = () => new Intl.DateTimeFormat("en", { timeZone: "Asia/Dhaka", year: "numeric" }).format(new Date());
-
-/** The card the approval would issue, with blanks where the approval fills in. */
-function previewCard(payment: PaymentWithMember, locale: AdminLocale): CardData {
-  const m = payment.member!;
-  const t = membershipCopy[locale].card;
-  const other = locale === "bn" ? "en" : "bn";
-  const lifetime = payment.plan === "lifetime";
-  return {
-    locale,
-    lifetime,
-    name: locale === "en" ? m.full_name_en || m.full_name : m.full_name,
-    otherName: (locale === "en" ? (m.full_name_en ? m.full_name : null) : m.full_name_en) || null,
-    designation: (locale === "en" ? m.designation_en || m.designation : m.designation) || null,
-    // A renewal keeps its number; a first approval takes the next one.
-    memberCode: m.member_code ?? `AFM-${dhakaYear()}-•••••`,
-    district: districtLabel(m.district, locale),
-    bloodGroup: m.blood_group,
-    validUntil: lifetime ? null : "—",
-    photoUrl: m.photo_url,
-    logoUrl: "/logo (1).png",
-    // Only the front is shown, and the QR is on the back.
-    verifyUrl: `/${locale}`,
-    text: {
-      org: t.org,
-      orgOther: membershipCopy[other].card.org,
-      kind: lifetime ? t.kind.lifetime : t.kind.general,
-      memberId: t.memberId,
-      designation: t.designation,
-      district: t.district,
-      blood: t.blood,
-      validUntil: t.validUntil,
-      lifetimeValid: t.lifetimeValid,
-      scan: t.scan,
-      backNote: t.backNote,
-    },
-  };
-}
 
 /**
  * One pending payment laid out for a decision: who is applying, the proof
@@ -312,7 +273,7 @@ export function PaymentReview({
               {t.cardTitle}
             </h3>
             <MemberCardPreview
-              data={previewCard(payment, locale)}
+              data={cardFrontData(m, { locale, lifetime: payment.plan === "lifetime" })}
               alt={card.alt(m.full_name)}
               preparing={card.preparing}
               failed={card.failed}

@@ -44,6 +44,12 @@ const swatches = {
   ink500: "text-ink-500",
   ink200: "text-ink-200",
   white: "text-white",
+  warning: "text-warning",
+  warningSoft: "text-warning-soft",
+  success: "text-success",
+  successSoft: "text-success-soft",
+  danger: "text-danger",
+  dangerSoft: "text-danger-soft",
 } as const satisfies Record<keyof CardTheme["colors"], string>;
 
 export function readTheme(root: HTMLElement): CardTheme {
@@ -59,7 +65,7 @@ export function readTheme(root: HTMLElement): CardTheme {
   return { colors, display: font("[data-font=display]"), sans: font("[data-font=sans]") };
 }
 
-/** Hidden token swatches the card reads its colours and fonts from. */
+/** Hidden token swatches the card and the receipt read their colours and fonts from. */
 export function CardThemeProbe({ probeRef }: { probeRef: React.Ref<HTMLDivElement> }) {
   return (
     <div ref={probeRef} aria-hidden="true" className="pointer-events-none absolute size-0 overflow-hidden opacity-0">
@@ -72,7 +78,7 @@ export function CardThemeProbe({ probeRef }: { probeRef: React.Ref<HTMLDivElemen
   );
 }
 
-function save(blob: Blob, name: string) {
+export function saveBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -151,8 +157,8 @@ export function IdCardView({ data, labels, fileName }: { data: CardData; labels:
     if (!card) return;
     setBusy(kind);
     try {
-      if (kind === "pdf") save(await cardPdf(card), `${fileName}.pdf`);
-      else if (kind === "png") save(await cardPng(card, readTheme(themeRoot.current!).colors.white), `${fileName}.png`);
+      if (kind === "pdf") saveBlob(await cardPdf(card), `${fileName}.pdf`);
+      else if (kind === "png") saveBlob(await cardPng(card, readTheme(themeRoot.current!).colors.white), `${fileName}.png`);
       else await printCard(card, fileName);
     } catch (error) {
       console.error("[id-card]", error);

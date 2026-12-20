@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 
-import { CardThemeProbe, readTheme } from "@/components/members/IdCardView";
+import { CardThemeProbe, readTheme } from "./IdCardView";
 import { canvasBlob, drawIdCard, type CardData } from "@/lib/members/id-card";
 
 /**
- * The front of the card this member would get, drawn by the same code as the
- * member's own card page, so the preview can't drift from the real design.
+ * The front of the card this member would get (or has), drawn by the same code
+ * as the member's own card page, so the preview can't drift from the real design.
  */
 export function MemberCardPreview({
   data,

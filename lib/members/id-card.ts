@@ -33,6 +33,8 @@ export type CardData = {
   logoUrl: string;
   /** Absolute, or a path resolved against the page's own host. */
   verifyUrl: string;
+  /** Written across the front of a card that isn't valid yet, so a saved copy can't pass for one. */
+  stamp?: string;
   text: {
     org: string;
     orgOther: string;
@@ -51,7 +53,7 @@ export type CardData = {
 /** Token colours and font stacks, read from the page so the card follows the design system. */
 export type CardTheme = {
   colors: Record<
-    "brand950" | "brand900" | "brand800" | "brand700" | "brand100" | "brand50" | "ochre500" | "ochre400" | "ink900" | "ink600" | "ink500" | "ink200" | "white",
+    "brand950" | "brand900" | "brand800" | "brand700" | "brand100" | "brand50" | "ochre500" | "ochre400" | "ink900" | "ink600" | "ink500" | "ink200" | "white" | "warning" | "warningSoft" | "success" | "successSoft" | "danger" | "dangerSoft",
     string
   >;
   display: string;
@@ -60,7 +62,7 @@ export type CardTheme = {
 
 export type DrawnCard = { front: HTMLCanvasElement; back: HTMLCanvasElement };
 
-function loadImage(src: string, crossOrigin: boolean): Promise<HTMLImageElement | null> {
+export function loadImage(src: string, crossOrigin: boolean): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const img = new Image();
     // Without CORS the photo would taint the canvas and every export would throw.
@@ -71,13 +73,13 @@ function loadImage(src: string, crossOrigin: boolean): Promise<HTMLImageElement 
   });
 }
 
-function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+export function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
 }
 
 /** Draws `img` into the box, cropped to fill it (CSS object-fit: cover). */
-function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number) {
+export function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number) {
   const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
   const sw = w / scale;
   const sh = h / scale;
@@ -85,7 +87,7 @@ function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: numb
 }
 
 /** Sets the largest font size (down to `min`) at which `text` fits `maxWidth` on `lines` lines. */
-function fitLines(
+export function fitLines(
   ctx: CanvasRenderingContext2D,
   text: string,
   font: (size: number) => string,
@@ -233,22 +235,25 @@ function drawFront(
   }
 
   // Fields.
-  const field = (label: string, value: string, fx: number, fy: number, mono = false) => {
+  const field = (label: string, value: string, fx: number, fy: number, width: number, mono = false) => {
     ctx.font = sans(20, 500);
     ctx.fillStyle = c.ink500;
     ctx.fillText(label, fx, fy);
-    ctx.font = mono ? `700 34px ui-monospace, "SF Mono", Menlo, monospace` : sans(28, 700);
     ctx.fillStyle = c.ink900;
-    ctx.fillText(value, fx, fy + (mono ? 42 : 38));
+    // Shrunk to its column: "20 December 2027" ran to the card's edge.
+    const fitted = mono
+      ? fitLines(ctx, value, (s) => `700 ${s}px ui-monospace, "SF Mono", Menlo, monospace`, width, 34, 26, 1)
+      : fitLines(ctx, value, (s) => sans(s, 700), width, 28, 18, 1);
+    ctx.fillText(fitted.lines[0] ?? "", fx, fy + (mono ? 42 : 38));
   };
-  field(data.text.memberId, data.memberCode, x, 446, true);
+  field(data.text.memberId, data.memberCode, x, 446, maxWidth, true);
   const columns = [
     data.district ? { label: data.text.district, value: data.district } : null,
     data.bloodGroup ? { label: data.text.blood, value: data.bloodGroup } : null,
     { label: data.text.validUntil, value: data.validUntil ?? data.text.lifetimeValid },
   ].filter((col): col is { label: string; value: string } => col !== null);
   const colWidth = maxWidth / 3;
-  columns.forEach((col, i) => field(col.label, col.value, x + i * colWidth, 538));
+  columns.forEach((col, i) => field(col.label, col.value, x + i * colWidth, 538, colWidth - 14));
 
   // Footer stripe.
   ctx.fillStyle = accent;
@@ -258,6 +263,18 @@ function drawFront(
     ctx.lineWidth = 10;
     ctx.strokeStyle = c.ochre400;
     ctx.strokeRect(5, 5, W - 10, H - 10);
+  }
+
+  if (data.stamp) {
+    ctx.save();
+    ctx.translate(W / 2, H / 2 + 70);
+    ctx.rotate(-0.2);
+    ctx.textAlign = "center";
+    ctx.globalAlpha = 0.3;
+    ctx.fillStyle = c.danger;
+    const stamp = fitLines(ctx, data.stamp, (s) => display(s), W - 120, 110, 50, 1);
+    ctx.fillText(stamp.lines[0] ?? "", 0, stamp.size * 0.3);
+    ctx.restore();
   }
   return el;
 }
@@ -331,17 +348,23 @@ function drawBack(data: CardData, theme: CardTheme, logo: HTMLImageElement | nul
   return el;
 }
 
-/** Waits for the card's fonts (Bengali included), then draws both sides. */
-export async function drawIdCard(data: CardData, theme: CardTheme): Promise<DrawnCard> {
-  // A family that hasn't loaded yet makes canvas fall back silently to a
-  // system font, and the first card would be set in it.
-  const sample = data.locale === "bn" ? "সদস্য পরিচয়পত্র Aa" : "Member card সদস্য";
+/**
+ * A family that hasn't loaded yet makes canvas fall back silently to a
+ * system font, and the first drawing would be set in it.
+ */
+export async function loadDrawingFonts(theme: CardTheme, locale: "bn" | "en") {
+  const sample = locale === "bn" ? "সদস্য পরিচয়পত্র Aa" : "Member card সদস্য";
   await Promise.all([
     document.fonts.load(`700 40px ${theme.display}`, sample),
     document.fonts.load(`400 24px ${theme.sans}`, sample),
     document.fonts.load(`700 24px ${theme.sans}`, sample),
   ]).catch(() => undefined);
   await document.fonts.ready;
+}
+
+/** Waits for the card's fonts (Bengali included), then draws both sides. */
+export async function drawIdCard(data: CardData, theme: CardTheme): Promise<DrawnCard> {
+  await loadDrawingFonts(theme, data.locale);
 
   const [photo, logo] = await Promise.all([
     data.photoUrl ? loadImage(data.photoUrl, true) : Promise.resolve(null),

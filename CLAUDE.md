@@ -372,6 +372,14 @@ Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
   requires one). Without either the block is hidden and payment happens from
   `/account?pay=…` as before. Set them in `/admin/members/settings`, not by
   SQL: the join page reads settings through the public cache.
+- **Submitting ends on the receipt** (`/[lang]/account/receipt/<payment id>`,
+  `PaymentOutcome`): the receipt beside the front of the ID card, also linked
+  from the account page. The receipt (`lib/members/receipt.ts`) is drawn on a
+  canvas like the card, with PDF and PNG downloads; its number is the first 8
+  hex of the payment id, and its status follows the payment. Until approval
+  the card comes from `cardFrontData` with a `stamp` across it and no number,
+  drawn into the image so a saved copy can't pass for a real card. A free
+  account has neither and goes to `/account`.
 - In Bengali the member card is "পরিচয়পত্র", so the document is
   "পরিচয়ের প্রমাণ" — keep them apart.
 
