@@ -4,40 +4,44 @@ import { membershipCopy } from "@/lib/i18n/membership";
 import { memberPlans, type MemberPlan } from "@/lib/types/members";
 import { cn } from "@/lib/utils";
 
-/** Filled in the colours of the card each plan comes with (lib/members/id-card.ts). */
+/** Filled in the colours of the card each plan comes with (the samples on /membership). */
 const chosen: Record<MemberPlan, string> = {
   free: "border-brand-700 bg-brand-700",
   general: "border-brand-900 bg-brand-900",
-  lifetime: "border-ochre-400 bg-brand-950",
+  lifetime: "border-gold-400 bg-brand-950",
 };
 
-/** The card that comes with the plan, in miniature. A free account has none. */
+/** The card that comes with the plan, in miniature: a digital pass, the navy card, the gold one. */
 function CardChip({ plan, on }: { plan: MemberPlan; on: boolean }) {
-  if (plan === "free") {
-    return (
-      <span
-        aria-hidden="true"
-        className={cn("h-8 w-12 shrink-0 rounded-md border border-dashed", on ? "border-white/60" : "border-ink-300")}
-      />
-    );
-  }
-  const lifetime = plan === "lifetime";
+  const look: Record<MemberPlan, { card: string; band: string; photo: string; line: string }> = {
+    free: {
+      card: cn("bg-white", on ? "border-white/60" : "border-brand-200"),
+      band: "bg-brand-50",
+      photo: "bg-brand-200",
+      line: "bg-ink-300",
+    },
+    general: {
+      card: cn("bg-linear-to-br from-brand-700 to-brand-950", on ? "border-white/60" : "border-brand-800"),
+      band: "bg-brand-950/60",
+      photo: "bg-ink-100",
+      line: "bg-brand-200",
+    },
+    lifetime: {
+      card: "border-gold-600 bg-linear-to-br from-gold-300 via-gold-100 to-gold-500",
+      band: "bg-brand-950",
+      photo: "bg-gold-50",
+      line: "bg-gold-700",
+    },
+  };
+  const c = look[plan];
   return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "flex h-8 w-12 shrink-0 flex-col overflow-hidden rounded-md border bg-white",
-        lifetime ? "border-ochre-400" : on ? "border-white/60" : "border-brand-800"
-      )}
-    >
-      <span className={cn("h-2.5", lifetime ? "border-b border-ochre-400 bg-brand-950" : "bg-brand-800")} />
-      <span className="flex flex-1 items-center gap-1 px-1">
-        <span className="h-3.5 w-3 rounded-[2px] bg-brand-200" />
-        <span className="flex-1 space-y-1">
-          <span className="block h-0.5 rounded-full bg-ink-400" />
-          <span className="block h-0.5 w-2/3 rounded-full bg-ink-300" />
-        </span>
-      </span>
+    <span aria-hidden="true" className={cn("relative h-8 w-12 shrink-0 overflow-hidden rounded-md border", c.card)}>
+      <span className={cn("absolute inset-x-0 top-0 h-2", plan === "free" ? "border-b border-brand-100 bg-white" : c.band)} />
+      <span className={cn("absolute top-3 left-1 h-3.5 w-3 rounded-[2px]", c.photo)} />
+      <span className={cn("absolute top-3.5 left-5 h-0.5 w-4 rounded-full", c.line)} />
+      <span className={cn("absolute top-5 left-5 h-0.5 w-2.5 rounded-full", c.line)} />
+      {/* The QR: the free pass has none. */}
+      {plan !== "free" && <span className="absolute right-1 bottom-1 size-2.5 rounded-[1px] bg-white ring-1 ring-brand-950/20" />}
     </span>
   );
 }

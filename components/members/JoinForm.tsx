@@ -125,9 +125,9 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
   const layout = membershipCopy[locale].joinLayout;
   const number = (n: number) => n.toLocaleString(locale === "bn" ? "bn-BD" : "en-IN");
 
-  // A free account is four fields. Photo, proof of identity, blood group and
-  // profession are asked of paying members; a free one adds them on upgrading
-  // (needsCardDetails).
+  // A free account is four fields and a photo. Proof of identity, blood group
+  // and profession are asked of paying members; a free one adds them on
+  // upgrading (needsCardDetails).
   const full = plan !== "free";
   // Until an admin adds the Bangla QR (or a pay-to number), a paid plan still
   // pays afterwards from the account page, as before.
@@ -189,7 +189,7 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
     if (!phone) found.phone = t.join.errPhone;
     if (full && !profession) found.profession = t.involvement.errProfession;
     else if (profession === "other" && !professionOther) found.professionOther = t.involvement.errOther;
-    if (full && !photo) found.photo = identity.errPhoto;
+    if (!photo) found.photo = identity.errPhoto;
     if (full && !form.get("blood_group")) found.blood = t.join.errBlood;
     if (full && !doc) found.doc = identity.errDoc;
     if (password.length < 8) found.password = t.join.errPassword;
@@ -267,8 +267,8 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
     // fails, the account page asks for what is missing (its profile form
     // takes the same photo and document), so nothing is lost but a retry.
     try {
-      // Files picked before switching to the free plan are left out.
-      await completeRegistration(form, full ? photo : null, full ? doc : null, trxId, amount, payLater, finish);
+      // A document picked before switching to the free plan is left out.
+      await completeRegistration(form, photo, full ? doc : null, trxId, amount, payLater, finish);
     } catch (problem) {
       // A dropped connection mid-way: the account exists, so never leave the button spinning.
       console.error("[join]", problem);
@@ -358,9 +358,25 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
 
   const fileLabels = { pickLabel: layout.filePick, changeLabel: layout.fileChange, addedLabel: layout.added };
   const paidAmount = plan === "lifetime" ? Number(donation) || null : due;
-  const accountDone = progress.account && (!full || progress.confirmed);
+  const accountDone = progress.account && (full ? progress.confirmed : Boolean(photo));
   const aboutDone = progress.about && Boolean(photo && doc);
   const paymentDone = progress.trx && Boolean(receipt && paidAmount);
+  // One picker in either place, so a photo picked on one plan stays on another.
+  const photoRow = (
+    <UploadRow
+      {...fileLabels}
+      locale={locale}
+      label={identity.photo}
+      required
+      round
+      help={identity.photoHelp}
+      icon={Camera}
+      accept={IMAGES}
+      picked={photo}
+      error={errors.photo}
+      onPick={(file) => pickFile(file, "photo")}
+    />
+  );
 
   return (
     <form
@@ -443,6 +459,8 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
               )}
             </Field>
           )}
+          {/* A paid plan asks for the photo with the card details below. */}
+          {!full && <div className="md:col-span-2">{photoRow}</div>}
         </div>
       </PadSection>
 
@@ -471,19 +489,7 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
             <Field label={t.join.district}>
               {(props) => <DistrictPicker locale={locale} control={props} />}
             </Field>
-            <UploadRow
-              {...fileLabels}
-              locale={locale}
-              label={identity.photo}
-              required
-              round
-              help={identity.photoHelp}
-              icon={Camera}
-              accept={IMAGES}
-              picked={photo}
-              error={errors.photo}
-              onPick={(file) => pickFile(file, "photo")}
-            />
+            {photoRow}
             {/* NID first, as nearly everyone has one; the other two are for those who don't. */}
             <Field label={layout.proofLabel} required>
               {(props) => (

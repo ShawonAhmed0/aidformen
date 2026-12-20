@@ -9,7 +9,7 @@ import { Card } from "@/components/ui/card";
 import { Container } from "@/components/ui/container";
 import { getMyMembership } from "@/lib/content/members";
 import { isLocale } from "@/lib/i18n/config";
-import { formatDhakaDate, membershipCopy } from "@/lib/i18n/membership";
+import { formatCardDate, membershipCopy } from "@/lib/i18n/membership";
 import type { CardData } from "@/lib/members/id-card";
 import { SITE_ORIGIN } from "@/lib/site";
 import { districtLabel, hasIdCard, memberStanding, memberVerifyPath } from "@/lib/types/members";
@@ -72,13 +72,14 @@ export default async function MemberCardPage({ params }: { params: Promise<{ lan
     memberCode: member.member_code!,
     district: districtLabel(member.district, lang),
     bloodGroup: member.blood_group,
-    validUntil: !lifetime && member.expires_at ? formatDhakaDate(member.expires_at, lang) : null,
+    validUntil: !lifetime && member.expires_at ? formatCardDate(member.expires_at, lang) : null,
     photoUrl: member.photo_url,
     logoUrl: "/logo (1).png",
     verifyUrl: QR_ORIGIN ? `${QR_ORIGIN}${verifyPath}` : verifyPath,
     text: {
       org: t.card.org,
       orgOther: membershipCopy[otherLocale].card.org,
+      tagline: t.card.tagline,
       kind: lifetime ? t.card.kind.lifetime : t.card.kind.general,
       memberId: t.card.memberId,
       designation: t.card.designation,

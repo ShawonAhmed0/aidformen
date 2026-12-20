@@ -43,6 +43,20 @@
   --color-ochre-900: #522500;
   --color-ochre-950: #351600;
 
+  /* Gold — metal, not an accent: only the lifetime member card is struck in
+     it, as light and shade steps of one gradient. Ochre is burnt orange and
+     can't read as gold. */
+  --color-gold-50: #fffaeb;
+  --color-gold-100: #fbf0c9;
+  --color-gold-200: #f3de97;
+  --color-gold-300: #e8c766;
+  --color-gold-400: #d8ad3f;
+  --color-gold-500: #bf9128;
+  --color-gold-600: #9c731d;
+  --color-gold-700: #7a5818;
+  --color-gold-800: #5a4114;
+  --color-gold-900: #3d2c0f;
+
   /* Ink — slightly warm neutrals, so text sits with the off-white page. */
   --color-ink-50: #f8f9fa;
   --color-ink-100: #f1f3f5;
@@ -128,6 +142,24 @@
   --duration-fast: 150ms;
   --duration-base: 200ms;
   --duration-slow: 250ms;
+
+  /* Light passing over the gold card now and then. In the card's own units. */
+  /* The sample card on a plan's page, floating gently. */
+  --animate-card-float: card-float 7s ease-in-out infinite;
+  @keyframes card-float {
+    0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+    50% { transform: translateY(-10px) rotate(0.5deg); }
+  }
+  --animate-card-sheen: card-sheen 9s var(--ease-standard) 1.2s infinite;
+  @keyframes card-sheen {
+    0% {
+      transform: translateX(-520px);
+    }
+    20%,
+    100% {
+      transform: translateX(1560px);
+    }
+  }
 
   /* Typefaces. The CSS variables are injected by next/font in app/fonts.ts.
      Latin resolves to Inter; Bengali falls through to Kalpurush, which is

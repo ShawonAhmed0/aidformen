@@ -51,12 +51,13 @@ export function cardFrontData(
     validUntil: lifetime ? null : validUntil,
     photoUrl: member.photo_url,
     logoUrl: "/logo (1).png",
-    // Only the front is shown, and the QR is on the back.
-    verifyUrl: `/${locale}`,
+    // The member's verify token isn't read here, so the QR tile stays blank.
+    verifyUrl: null,
     stamp,
     text: {
       org: t.org,
       orgOther: membershipCopy[other].card.org,
+      tagline: t.tagline,
       kind: lifetime ? t.kind.lifetime : t.kind.general,
       memberId: t.memberId,
       designation: t.designation,

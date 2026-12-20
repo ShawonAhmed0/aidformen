@@ -6,15 +6,17 @@ import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 import { buttonVariants } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 import { membershipCopy } from "@/lib/i18n/membership";
+import { membershipCompare } from "@/lib/i18n/membership-compare";
 import type { Locale } from "@/lib/i18n/config";
 import { cn } from "@/lib/utils";
-import { Guilloche } from "./Guilloche";
+import { AccountLink } from "./AccountLink";
+import { BandGlow } from "./BandGlow";
 
 /**
- * The membership form as the top sheet of a pad, lying over a teal band
- * engraved like an ID card. The site's nav bar hides itself on this page, so
- * the small logo is the way home and the language switch sits beside the
- * title, with a way to what each membership includes (/membership).
+ * The membership form as the top sheet of a pad, lying over a navy band.
+ * The site's nav bar hides itself on this page, so the small logo is the way
+ * home and the language switch sits beside the title, with a way to what each
+ * membership includes (/membership).
  */
 export function MembershipPad({
   locale,
@@ -30,7 +32,7 @@ export function MembershipPad({
   return (
     <div className="relative isolate">
       <div aria-hidden="true" className="absolute inset-x-0 top-0 -z-10 h-64 overflow-hidden bg-brand-950 sm:h-80">
-        <Guilloche className="absolute -top-28 -right-32 size-104 max-w-none opacity-45 sm:-top-44 sm:-right-24 sm:size-160 lg:right-[max(-6rem,calc(50%-46rem))]" />
+        <BandGlow />
       </div>
 
       <Container className="max-w-5xl px-3 pb-8 sm:px-6 sm:pb-14 lg:px-6">
@@ -49,15 +51,16 @@ export function MembershipPad({
             <h1 className="text-xl leading-snug text-white sm:text-4xl">{t.join.title}</h1>
             <p className="mt-1 hidden text-sm text-brand-100 sm:block">{t.join.subtitle}</p>
           </div>
-          {/* Beside the title from lg; a row of its own where that would squeeze it. */}
-          <div className="order-last basis-full sm:pl-23 lg:order-none lg:basis-auto lg:pl-0">
+          {/* A row of its own under the title: beside it, with the login too, it squeezed the English title onto three lines. */}
+          <div className="order-last flex basis-full gap-2 sm:pl-23">
             <Link
               href={`/${locale}/membership`}
-              className={cn(buttonVariants({ variant: "outlineOnDark" }), "w-full bg-brand-950 px-4 text-sm sm:w-auto")}
+              className={cn(buttonVariants({ variant: "outlineOnDark" }), "min-w-0 flex-1 bg-brand-950 px-4 text-sm sm:flex-none")}
             >
               {t.joinLayout.compare}
               <ArrowRight aria-hidden="true" />
             </Link>
+            <AccountLink locale={locale} login={membershipCompare[locale].login} account={membershipCompare[locale].myAccount} />
           </div>
           <LocaleSwitcher locale={locale} label={switchLabel} className="shrink-0 self-center" />
         </div>

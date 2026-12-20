@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CheckCircle2, CircleX, Clock, IdCard } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button";
-import { formatDhakaDate, formatTaka, membershipCopy } from "@/lib/i18n/membership";
+import { formatCardDate, formatDhakaDate, formatTaka, membershipCopy } from "@/lib/i18n/membership";
 import { cardFrontData } from "@/lib/members/card-front";
 import type { ReceiptData } from "@/lib/members/receipt";
 import { SITE_ORIGIN } from "@/lib/site";
@@ -81,7 +81,7 @@ export function PaymentOutcome({
     ? cardFrontData(member, {
         locale,
         lifetime: member.plan === "lifetime",
-        validUntil: member.expires_at ? formatDhakaDate(member.expires_at, locale) : undefined,
+        validUntil: member.expires_at ? formatCardDate(member.expires_at, locale) : undefined,
       })
     : payment.status === "pending"
       ? cardFrontData(member, { locale, lifetime: payment.plan === "lifetime", stamp: t.stamp })

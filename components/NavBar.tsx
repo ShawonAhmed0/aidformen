@@ -67,11 +67,12 @@ export default function Navbar({ locale, t, settings }: NavbarProps) {
     ];
 
     // A section stays highlighted on its own detail pages; home only on itself.
-    // The membership link opens the form; its explaining page counts as the same place.
+    // The membership link opens the form; its explaining pages count as the same place.
     const isCurrent = (href: string) =>
         pathname === href ||
         (href !== `/${locale}` && pathname.startsWith(`${href}/`)) ||
-        (href === `/${locale}/join` && pathname === `/${locale}/membership`);
+        (href === `/${locale}/join` &&
+            (pathname === `/${locale}/membership` || pathname.startsWith(`/${locale}/membership/`)));
 
     const orgName = pickBrand(
         locale,

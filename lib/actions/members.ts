@@ -174,12 +174,15 @@ export async function saveMemberProfile(form: FormData): Promise<ActionResult> {
       .eq("id", user.id)
       .maybeSingle();
 
-    // The photo goes on the card, so only a free account may do without one:
-    // joining on a paid plan (the form sends `plan`) needs it, and a photo
-    // once given can be changed but not removed.
+    // Joining on any plan needs a photo (the join form sends `plan`; the
+    // client's rule, Dec 2026). A paid member can't do without one either,
+    // and once given it can be changed but not removed. Free members who
+    // joined before the rule can still save their profile without.
     const photoUrl = ownPhotoUrl((form.get("photo_url") as string | null)?.trim() || null, user.id, lang);
-    const joiningPaid = (paidPlans as readonly string[]).includes(String(form.get("plan") ?? ""));
-    if (!photoUrl && (joiningPaid || existing?.photo_url || (existing && existing.plan !== "free"))) {
+    const joinedPlan = String(form.get("plan") ?? "");
+    const joining = (memberPlans as readonly string[]).includes(joinedPlan);
+    const joiningPaid = (paidPlans as readonly string[]).includes(joinedPlan);
+    if (!photoUrl && (joining || existing?.photo_url || (existing && existing.plan !== "free"))) {
       return fail(say(lang, "আপনার ছবি যোগ করুন।", "Add your photo."));
     }
     // Blood group and proof of identity: needed to join on a paid plan, and

@@ -10,10 +10,28 @@ import type { MemberPlan } from "@/lib/types/members";
  * shows both names side by side.
  */
 
+/** The made-up member on each sample card (components/members/SampleCard.tsx). */
+export type SampleCopy = {
+  mark: string;
+  labels: {
+    memberId: string;
+    district: string;
+    blood: string;
+    validUntil: string;
+    joined: string;
+    type: string;
+    scan: string;
+  };
+  free: { kind: string; name: string; status: string; joined: string; district: string; type: string; footer: string };
+  general: { kind: string; name: string; district: string; blood: string; validUntil: string };
+  lifetime: { kind: string; name: string; role: string; district: string; blood: string; validUntil: string };
+};
+
 type Compare = {
   title: string;
   intro: string;
-  noCard: string;
+  sampleNote: string;
+  sample: SampleCopy;
   /** At a glance: one short answer per plan. */
   rows: ({ label: string } & Record<MemberPlan, string>)[];
   plans: Record<
@@ -26,7 +44,22 @@ type Compare = {
       details: { title: string; body: string }[];
     }
   >;
-  detailsTitle: string;
+  /** Each panel's button, to that membership's own page (/membership/<plan>). */
+  seeDetails: string;
+  login: string;
+  myAccount: string;
+  /** /membership/<plan>. */
+  detail: {
+    back: string;
+    switchLabel: string;
+    glance: string;
+    gets: string;
+    how: string;
+    ready: string;
+    others: string;
+  };
+  /** How joining goes, in order. Ours, not the foundation's: keep them to what the site does. */
+  steps: Record<MemberPlan, { title: string; body: string }[]>;
   freeNote: string;
   lifetimeNote: string;
 };
@@ -34,7 +67,43 @@ type Compare = {
 const bn: Compare = {
   title: "কোন সদস্যপদে কী পাবেন",
   intro: "তিন ধরনের সদস্যপদের ফি, পরিচয়পত্র ও অধিকার পাশাপাশি দেখে নিন।",
-  noCard: "আইডি কার্ড নেই",
+  sampleNote: "কার্ডগুলো নমুনা: নাম, ছবি ও তথ্য কাল্পনিক।",
+  sample: {
+    mark: "নমুনা",
+    labels: {
+      memberId: "সদস্য নম্বর",
+      district: "জেলা",
+      blood: "রক্তের গ্রুপ",
+      validUntil: "মেয়াদ",
+      joined: "যোগদান",
+      type: "ধরন",
+      scan: "স্ক্যান করে যাচাই করুন",
+    },
+    free: {
+      kind: "অনলাইন মেম্বার",
+      name: "রিফাত হোসেন",
+      status: "অনলাইন অ্যাকাউন্ট · সক্রিয়",
+      joined: "১২.১২.২০২৬",
+      district: "রাজশাহী",
+      type: "শুধু ডিজিটাল",
+      footer: "অফিশিয়াল আইডি কার্ড নয় · প্রিন্টের জন্য নয়",
+    },
+    general: {
+      kind: "সাধারণ সদস্য",
+      name: "মো. রাশেদুল করিম",
+      district: "ঢাকা",
+      blood: "O+",
+      validUntil: "১৭.১২.২০২৭",
+    },
+    lifetime: {
+      kind: "আজীবন সদস্য",
+      name: "ড. মাহবুব রহমান",
+      role: "উপদেষ্টা",
+      district: "সিলেট",
+      blood: "AB+",
+      validUntil: "আজীবন",
+    },
+  },
   freeNote: "কোনো মাসিক ফি নেই",
   lifetimeNote: "যেকোনো পরিমাণ",
   rows: [
@@ -69,7 +138,44 @@ const bn: Compare = {
       lifetime: "কোর কমিটির অনুমোদনের পর",
     },
   ],
-  detailsTitle: "বিস্তারিত",
+  seeDetails: "বিস্তারিত দেখুন",
+  login: "লগইন",
+  myAccount: "আমার অ্যাকাউন্ট",
+  detail: {
+    back: "সব সদস্যপদ",
+    switchLabel: "সদস্যপদের ধরন",
+    glance: "এক নজরে",
+    gets: "আপনি যা পাবেন",
+    how: "কীভাবে যুক্ত হবেন",
+    ready: "যুক্ত হতে প্রস্তুত?",
+    others: "অন্য সদস্যপদগুলোও দেখুন",
+  },
+  steps: {
+    free: [
+      { title: "ফরম পূরণ করুন", body: "নাম, মোবাইল নম্বর, ইমেইল, পাসওয়ার্ড আর আপনার একটি ছবি। আর কিছু লাগবে না।" },
+      { title: "সঙ্গে সঙ্গে অ্যাকাউন্ট চালু", body: "কোনো ফি বা অপেক্ষা নেই: ফরম জমা দিলেই আপনি অনলাইন মেম্বার।" },
+      { title: "যুক্ত থাকুন", body: "সংগঠনের খবর ও হালনাগাদ পান। চাইলে যেকোনো সময় পেইড মেম্বার হতে পারবেন।" },
+    ],
+    general: [
+      { title: "ফরম পূরণ করুন", body: "আপনার তথ্য, ছবি ও পরিচয়ের প্রমাণ (NID, পাসপোর্ট বা জন্ম নিবন্ধন) দিন।" },
+      {
+        title: "ফি পাঠান",
+        body: "বাংলা QR স্ক্যান করে যেকোনো ব্যাংক, bKash বা Nagad অ্যাপ থেকে ফি পাঠান, তারপর TrxID ও রসিদ দিন।",
+      },
+      {
+        title: "যাচাইয়ের পর কার্ড",
+        body: "পেমেন্ট মিলিয়ে দেখার পর সদস্য নম্বর পাবেন, আর QR আইডি কার্ড ডাউনলোড ও প্রিন্ট করতে পারবেন।",
+      },
+    ],
+    lifetime: [
+      { title: "আবেদন করুন", body: "ফরম পূরণ করে আপনার পরিচয় দিন এবং যেকোনো পরিমাণের অনুদান পাঠান।" },
+      {
+        title: "কোর কমিটির যাচাই",
+        body: "আমরা আপনার সাথে যোগাযোগ করব; সামাজিক অবস্থান ও অবদান যাচাই করে কোর কমিটি সিদ্ধান্ত নেবে।",
+      },
+      { title: "সোনালি কার্ড ও মর্যাদা", body: "অনুমোদনের পর সদস্য নম্বর ও আজীবন সদস্যের সোনালি QR কার্ড পাবেন।" },
+    ],
+  },
   plans: {
     free: {
       title: "অনলাইন মেম্বার",
@@ -156,7 +262,43 @@ const bn: Compare = {
 const en: Compare = {
   title: "What each membership includes",
   intro: "The fees, ID card and rights of the three memberships, side by side.",
-  noCard: "No ID card",
+  sampleNote: "These are sample cards: the names, photos and details are made up.",
+  sample: {
+    mark: "SAMPLE",
+    labels: {
+      memberId: "Member ID",
+      district: "District",
+      blood: "Blood group",
+      validUntil: "Valid until",
+      joined: "Joined",
+      type: "Type",
+      scan: "Scan to verify",
+    },
+    free: {
+      kind: "Online member",
+      name: "Rifat Hossain",
+      status: "Online account · active",
+      joined: "12.12.2026",
+      district: "Rajshahi",
+      type: "Digital only",
+      footer: "Not an official ID card · not for printing",
+    },
+    general: {
+      kind: "General member",
+      name: "Md. Rashedul Karim",
+      district: "Dhaka",
+      blood: "O+",
+      validUntil: "17.12.2027",
+    },
+    lifetime: {
+      kind: "Lifetime member",
+      name: "Dr. Mahbub Rahman",
+      role: "Advisor",
+      district: "Sylhet",
+      blood: "AB+",
+      validUntil: "Lifetime",
+    },
+  },
   freeNote: "No monthly fee",
   lifetimeNote: "Any amount",
   rows: [
@@ -186,7 +328,44 @@ const en: Compare = {
       lifetime: "Once the core committee approves",
     },
   ],
-  detailsTitle: "In detail",
+  seeDetails: "See details",
+  login: "Log in",
+  myAccount: "My account",
+  detail: {
+    back: "All memberships",
+    switchLabel: "Membership type",
+    glance: "At a glance",
+    gets: "What you get",
+    how: "How to join",
+    ready: "Ready to join?",
+    others: "See the other memberships",
+  },
+  steps: {
+    free: [
+      { title: "Fill in the form", body: "Your name, mobile number, email, a password and a photo of you. Nothing else." },
+      { title: "Your account opens at once", body: "No fee and no waiting: send the form and you are an online member." },
+      { title: "Stay involved", body: "Get the foundation's news and updates. You can become a paid member at any time." },
+    ],
+    general: [
+      { title: "Fill in the form", body: "Your details, a photo and proof of identity (NID, passport or birth certificate)." },
+      {
+        title: "Send the fee",
+        body: "Scan the Bangla QR with any bank, bKash or Nagad app to pay, then give the TrxID and the receipt.",
+      },
+      {
+        title: "Your card once checked",
+        body: "Once the payment is checked you get a member ID, and can download and print your QR ID card.",
+      },
+    ],
+    lifetime: [
+      { title: "Apply", body: "Fill in the form and send a donation of any amount." },
+      {
+        title: "Core committee review",
+        body: "We will contact you; the core committee looks at your standing and contribution, then decides.",
+      },
+      { title: "Gold card and standing", body: "Once approved you get a member ID and the lifetime member's gold QR card." },
+    ],
+  },
   plans: {
     free: {
       title: "Online member",

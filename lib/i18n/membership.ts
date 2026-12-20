@@ -228,7 +228,8 @@ const bn = {
     printHint: "প্রিন্টে কার্ডের আসল মাপ (৮৫.৬ × ৫৪ মিমি) থাকে। প্রিন্ট সেটিংসে স্কেল ১০০% রাখুন।",
     org: "এইড ফর মেন ফাউন্ডেশন",
     orgOther: "Aid For Men Foundation",
-    kind: { general: "সদস্য পরিচয়পত্র", lifetime: "আজীবন সদস্য" },
+    tagline: "পুরুষ অধিকারের কথা বলে",
+    kind: { general: "সাধারণ সদস্য", lifetime: "আজীবন সদস্য" },
     memberId: "সদস্য নম্বর",
     designation: "পদবি",
     district: "জেলা",
@@ -517,7 +518,8 @@ const en: MembershipCopy = {
     printHint: "Printing keeps the real card size (85.6 × 54 mm). Keep the scale at 100% in the print settings.",
     org: "Aid For Men Foundation",
     orgOther: "এইড ফর মেন ফাউন্ডেশন",
-    kind: { general: "Membership card", lifetime: "Lifetime member" },
+    tagline: "Speaking up for men's rights",
+    kind: { general: "General member", lifetime: "Lifetime member" },
     memberId: "Member ID",
     designation: "Designation",
     district: "District",
@@ -589,6 +591,18 @@ export function formatTaka(amount: number, locale: "bn" | "en") {
 }
 
 /** A timestamp as a Dhaka calendar date: ৭ ডিসেম্বর, ২০২৬ / 7 December 2026. */
+/** A date as an ID card prints it, 17.12.2027 (in Bengali digits for bn): the long form crowds the card's row. */
+export function formatCardDate(iso: string, locale: "bn" | "en") {
+  return new Intl.DateTimeFormat(locale === "bn" ? "bn-BD" : "en-GB", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "Asia/Dhaka",
+  })
+    .format(new Date(iso))
+    .replace(/\//g, ".");
+}
+
 export function formatDhakaDate(iso: string, locale: "bn" | "en") {
   return new Intl.DateTimeFormat(locale === "bn" ? "bn-BD" : "en-GB", {
     day: "numeric",

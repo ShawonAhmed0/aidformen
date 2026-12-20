@@ -333,8 +333,10 @@ Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
 
 ### Joining: photo, proof of identity, bKash (migration 0028)
 
-- **A free account is four fields** (name, mobile, email, password with a
-  Show button). **A paid plan also requires** profession, blood group, photo,
+- **A free account is four fields and a photo** (name, mobile, email,
+  password with a Show button; the photo since Dec 2026, also enforced by
+  `saveMemberProfile` whenever the join form sends `plan`). **A paid plan
+  also requires** profession, blood group, photo,
   proof of identity, TrxID and the payment receipt (client's rule, Dec 2026);
   district, roles, payer number and comments stay optional. Someone upgrading
   must add photo, profession, blood group and proof of identity first:
@@ -355,8 +357,9 @@ Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
   `<uid>/…`, opened by signed link (admin member page, the payment queue,
   the member's own "View"). A CHECK keeps the stored path in the member's own folder. Never
   on the card, the verify page or the exports.
-- **`/join` is a sheet on a pad** (`MembershipPad`) over a teal band engraved
-  with a banknote rosette (`Guilloche`, drawn from maths): small logo, title,
+- **`/join` is a sheet on a pad** (`MembershipPad`) over a plain navy band,
+  lit softly from above (`BandGlow`, shared with `/membership`; the engraved
+  rosette that was there distracted the client, so keep it plain): small logo, title,
   language switch, then the form. `PlanPicker` shows each plan with its card
   in miniature. `PadSection` puts the section name left of its fields from
   `lg` and ticks it once its required fields are filled (`readProgress`). The
@@ -396,9 +399,33 @@ Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
 
 ### What each membership includes (`/membership`)
 
-- Opened by the button above the join form. Three panels, each under its card
-  (`CardArt`, CSS in `cqw`, laid out like `drawIdCard`'s front), whose rows
-  line up through `grid-rows-subgrid` from `md`; the full text follows below.
+- Opened by the button above the join form. Three panels, each under a
+  **sample card** (`SampleCard`), whose rows line up through
+  `grid-rows-subgrid` from `lg` (narrower, the cards were too small to read).
+  Each panel ends in "See details", not a join button (the client's choice),
+  which opens that plan's own page.
+- **`/[lang]/membership/<plan>`** explains one plan: the card, the
+  foundation's five details as icon tiles, three "how to join" steps (our
+  text, `steps` in `membership-compare.ts`: keep them to what the site
+  does), the join button, the other two plans. `PlanStage` animates moving
+  between plans: it remembers the last plan shown in module state, so the
+  card and text come in from the side the visitor moved to and the switch's
+  white highlight glides across. Icons follow the details by position
+  (`benefitIcons`), so reordering the text means reordering them.
+- Both pages and `/join` have "Log in" at the top (`AccountLink`, "My
+  account" once signed in, read in the browser so the pages stay static).
+  Prices on both come from `planPrices` (`lib/members/plan-price.ts`).
+- The samples are one SVG each in CR80 units (1012 × 638), with a made-up
+  member: drawn portraits (`public/membership/sample-*.svg`, no real
+  person), "নমুনা / SAMPLE" across the photo, member ID `AFM-2026-00000`
+  (never issued: the sequence starts at 1). Free is a white digital pass with
+  no QR, general navy, lifetime struck in gold with a passing sheen
+  (`animate-card-sheen`, off with reduced motion). The QR is drawn on the
+  server and opens `/join`. `PlanPicker`'s chips copy the three looks.
+- The general and lifetime samples are what members download: `drawIdCard`
+  draws the same card on canvas, and both share their shapes (rosette,
+  waves, crown, ribbon, dotted QR) through `lib/members/card-art.ts`. Change
+  one and check the other. Free members still get no card or pass at all.
 - The text lives in `lib/i18n/membership-compare.ts`, apart from
   `membership.ts` so the join form doesn't ship it. The Bengali is the
   client's wording, kept as written. They say "online member" and "paid
@@ -436,8 +463,15 @@ Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
   300 dpi, because the browser shapes Bengali and server PDF libraries
   don't. It waits on `document.fonts.load`, reads colours from hidden token
   swatches, loads the photo `crossOrigin="anonymous"` (or the canvas taints)
-  and offers PDF (pdf-lib, two card-size pages), PNG and print. The design is
-  ours until the client sends a template.
+  and offers PDF (pdf-lib, two card-size pages), PNG and print. Navy for
+  general, struck gold for lifetime, matching the /membership samples; the
+  QR is on the front (small) and the back (large), dots that still scan at a
+  third of print size. Card dates print short (`formatCardDate`, 17.12.2027).
+  Previews built by `cardFrontData` (receipt, payment queue) pass
+  `verifyUrl: null` and get a blank tile, never a QR that checks nothing; an
+  unapproved one carries a red tape band (`stamp`), since faint red lettering
+  vanished on the navy card. Sample portraits need `width`/`height` on their
+  `<svg>`: a sizeless image draws nothing on canvas.
 - **The card's QR opens `/[lang]/v/<verify_token>`**, never the member ID:
   IDs are sequential, so a lookup by ID would publish a scrapeable member
   list. `verify_token` is 16 hex, in no grant; `verify_member_card()` returns
@@ -521,10 +555,15 @@ type ActionResult<T> = { ok: true; data?: T } | { ok: false; error: string }
 `.dark`) → a bridge that publishes them as Tailwind utilities. Each name is
 declared exactly once; duplicating one silently kills the brand colour.
 
-- **Colours only via tokens** — `brand-*`, `ochre-*`, `ink-*`,
+- **Colours only via tokens** — `brand-*`, `ochre-*`, `ink-*`, `gold-*` (the
+  lifetime card's metal, nothing else),
   `danger|success|warning` (+ `-soft` / `-line` / `-strong`), or the semantic
   names (`surface`, `surface-sunken`, `foreground`, `border`). **No raw hex in
   components.**
+- Tailwind emits a theme variable only when some class uses it, so a token
+  read through `var()` in a `style` prop can be missing (the gold card once
+  rendered black). Give SVG gradient stops a class instead:
+  `className="[stop-color:var(--color-gold-400)]"`.
 - Type scale is tuned for Bengali: base is **17px** with 1.75 line-height,
   because Bengali sets optically smaller than Latin and matras need vertical
   room. Headings take `font-display`.
