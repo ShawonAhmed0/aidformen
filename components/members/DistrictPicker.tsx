@@ -47,14 +47,11 @@ export function DistrictPicker({
   locale,
   defaultValue,
   control,
-  onChange,
 }: {
   locale: "bn" | "en";
   defaultValue?: string | null;
   /** From <Field>: wires the label, helper and error to the input. */
   control: FieldControlProps;
-  /** The chosen district's id; the hidden form value changes without an input event. */
-  onChange?: (id: string | null) => void;
 }) {
   const t = copy[locale];
   const items = useMemo(() => sortedDistricts(locale), [locale]);
@@ -65,19 +62,14 @@ export function DistrictPicker({
   // the form sends no district at all.
   const [value, setValue] = useState<District | null>(() => items.find((d) => d.id === defaultValue) ?? null);
   const [text, setText] = useState(() => value?.[locale] ?? "");
-  const choose = (next: District | null) => {
-    setValue(next);
-    onChange?.(next?.id ?? null);
-  };
-
   const settle = () => {
     const typed = fold(text);
     const exact = typed ? items.find((d) => fold(d.bn) === typed || fold(d.en) === typed) : undefined;
     if (exact) {
-      choose(exact);
+      setValue(exact);
       setText(exact[locale]);
     } else if (!typed) {
-      choose(null);
+      setValue(null);
     } else {
       setText(value?.[locale] ?? "");
     }
@@ -89,7 +81,7 @@ export function DistrictPicker({
       name="district"
       value={value}
       onValueChange={(next: District | null) => {
-        choose(next);
+        setValue(next);
         setText(next?.[locale] ?? "");
       }}
       inputValue={text}

@@ -19,6 +19,7 @@ import {
   memberRoles,
   memberPlans,
   normalizeBdPhone,
+  needsCardDetails,
   normalizeNid,
   paidPlans,
   paymentMethods,
@@ -167,11 +168,22 @@ export async function saveMemberProfile(form: FormData): Promise<ActionResult> {
       return fail(say(lang, "NID নম্বর ১০, ১৩ বা ১৭ অঙ্কের হয়।", "An NID number has 10, 13 or 17 digits."));
     }
 
-    // The photo goes on the card, so every profile needs one. Proof of
-    // identity is optional, but a document that is given needs its type and
-    // must sit in the member's own folder.
+    const { data: existing } = await supabase
+      .from("members")
+      .select("plan, photo_url, id_document_path")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    // The photo goes on the card, so only a free account may do without one:
+    // joining on a paid plan (the form sends `plan`) needs it, and a photo
+    // once given can be changed but not removed.
     const photoUrl = ownPhotoUrl((form.get("photo_url") as string | null)?.trim() || null, user.id, lang);
-    if (!photoUrl) return fail(say(lang, "আপনার ছবি যোগ করুন।", "Add your photo."));
+    const joiningPaid = (paidPlans as readonly string[]).includes(String(form.get("plan") ?? ""));
+    if (!photoUrl && (joiningPaid || existing?.photo_url || (existing && existing.plan !== "free"))) {
+      return fail(say(lang, "আপনার ছবি যোগ করুন।", "Add your photo."));
+    }
+    // Proof of identity is optional, but a document that is given needs its
+    // type and must sit in the member's own folder.
     const idPath = (form.get("id_document_path") as string | null)?.trim() ?? "";
     const idType = (form.get("id_document_type") as string | null) ?? "";
     if (idPath && !idPath.startsWith(`${user.id}/`)) {
@@ -217,12 +229,6 @@ export async function saveMemberProfile(form: FormData): Promise<ActionResult> {
       id_document_type: idPath && isIdDocumentType(idType) ? idType : null,
       id_document_path: idPath || null,
     };
-
-    const { data: existing } = await supabase
-      .from("members")
-      .select("photo_url, id_document_path")
-      .eq("id", user.id)
-      .maybeSingle();
 
     const { error } = existing
       ? await supabase.from("members").update(fields).eq("id", user.id)
@@ -296,6 +302,15 @@ export async function submitMemberPayment(form: FormData): Promise<ActionResult>
     }
     if (screenshot ? !screenshot.startsWith(`${user.id}/`) : !atJoin) {
       return fail(say(lang, "পেমেন্টের স্ক্রিনশট যোগ করুন।", "Add a screenshot of the payment."));
+    }
+
+    const { data: member } = await supabase
+      .from("members")
+      .select("member_code, photo_url, profession")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (member && needsCardDetails(member)) {
+      return fail(say(lang, "আগে প্রোফাইলে আপনার ছবি ও পেশা যোগ করুন।", "First add your photo and profession to your profile."));
     }
 
     const { error } = await supabase.rpc("submit_member_payment", {

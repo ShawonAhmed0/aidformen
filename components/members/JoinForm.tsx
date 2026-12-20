@@ -15,7 +15,6 @@ import { isOwnStorageUrl } from "@/lib/images/own-storage";
 import { formatTaka, membershipCopy } from "@/lib/i18n/membership";
 import {
   bloodGroups,
-  districtLabel,
   generalPlanAmount,
   idDocumentLabels,
   idDocumentTypes,
@@ -23,7 +22,6 @@ import {
   normalizeBdPhone,
   paymentMethodLabels,
   paymentMethods,
-  professionLabel,
   TRX_ID_PATTERN,
   type IdDocumentType,
   type MemberPlan,
@@ -36,7 +34,6 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DistrictPicker } from "./DistrictPicker";
 import { ProfessionField, RoleChips } from "./InvolvementFields";
-import { JoinPreview } from "./JoinPreview";
 import { Select } from "./Select";
 import { UploadRow, type PickedFile } from "./UploadRow";
 
@@ -63,20 +60,17 @@ type Errors = Partial<
   >
 >;
 
-/** The few typed values the preview shows, read from the uncontrolled fields. */
-type Draft = { name: string; profession: string; professionOther: string; method: string; trx: string; amount: string };
-
-const readDraft = (form: HTMLFormElement): Draft => {
-  const data = new FormData(form);
-  const text = (key: string) => String(data.get(key) ?? "").trim();
-  return {
-    name: text("full_name"),
-    profession: text("profession"),
-    professionOther: text("profession_other"),
-    method: text("method") || "bkash",
-    trx: text("trx_id").replace(/\s+/g, "").toUpperCase(),
-    amount: text("amount"),
-  };
+/** Which error each field clears as soon as it is corrected. */
+const errorOf: Record<string, keyof Errors> = {
+  full_name: "name",
+  email: "email",
+  phone: "phone",
+  profession: "profession",
+  profession_other: "professionOther",
+  password: "password",
+  confirm: "confirm",
+  amount: "amount",
+  trx_id: "trx",
 };
 
 const pickedFrom = (file: File): PickedFile => ({
@@ -102,24 +96,19 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
   const [receipt, setReceipt] = useState<PickedFile | null>(null);
   const [months, setMonths] = useState(12);
   const [attempt, setAttempt] = useState(0);
-  const [draft, setDraft] = useState<Draft>({
-    name: "",
-    profession: "",
-    professionOther: "",
-    method: "bkash",
-    trx: "",
-    amount: "",
-  });
-  const [district, setDistrict] = useState<string | null>(null);
+  const [donation, setDonation] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
   const pay = membershipCopy[locale].pay;
   const identity = membershipCopy[locale].identity;
   const layout = membershipCopy[locale].joinLayout;
   const number = (n: number) => n.toLocaleString(locale === "bn" ? "bn-BD" : "en-IN");
 
+  // A free account is four fields. Photo, profession and roles are asked of
+  // paying members; a free one adds them on upgrading (needsCardDetails).
+  const full = plan !== "free";
   // Until an admin adds the Bangla QR (or a pay-to number), a paid plan still
   // pays afterwards from the account page, as before.
-  const payNow = plan !== "free" && Boolean(settings.qr_image_url || settings.pay_to_number);
+  const payNow = full && Boolean(settings.qr_image_url || settings.pay_to_number);
   const due = generalPlanAmount(settings, months, true);
   const instructions = locale === "en" ? settings.instructions_en || settings.instructions : settings.instructions;
 
@@ -168,16 +157,16 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
     else if (domainProblem?.kind === "typo") found.email = t.join.errEmailTypo(domainProblem.suggestion);
     else if (domainProblem?.kind === "disposable") found.email = t.join.errEmailDisposable;
     if (!phone) found.phone = t.join.errPhone;
-    if (!profession) found.profession = t.involvement.errProfession;
+    if (full && !profession) found.profession = t.involvement.errProfession;
     else if (profession === "other" && !professionOther) found.professionOther = t.involvement.errOther;
-    if (!photo) found.photo = identity.errPhoto;
-    if (doc && !docType) found.docType = identity.errDocType;
+    if (full && !photo) found.photo = identity.errPhoto;
+    if (full && doc && !docType) found.docType = identity.errDocType;
     if (password.length < 8) found.password = t.join.errPassword;
-    else if (password !== confirm) found.confirm = t.join.errMatch;
+    else if (full && password !== confirm) found.confirm = t.join.errMatch;
     if (payNow && plan === "lifetime" && !(Number.isInteger(amount) && amount >= 1)) found.amount = t.join.errAmount;
     if (payNow && !TRX_ID_PATTERN.test(trxId)) found.trx = t.join.errTrx;
     setErrors(found);
-    if (Object.keys(found).length || !photo) {
+    if (Object.keys(found).length) {
       setAttempt((n) => n + 1);
       return;
     }
@@ -215,7 +204,7 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
           phone,
           district: form.get("district") || null,
           blood_group: form.get("blood_group") || null,
-          profession,
+          profession: profession || null,
           profession_other: profession === "other" ? professionOther : null,
           roles: form.getAll("roles").map(String),
         },
@@ -244,9 +233,10 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
 
     // Only now is there a signed-in folder to upload into. If anything below
     // fails, the account page asks for what is missing (its profile form
-    // requires the same photo and document), so nothing is lost but a retry.
+    // takes the same photo and document), so nothing is lost but a retry.
     try {
-      await completeRegistration(form, photo, doc, trxId, amount, payLater, finish);
+      // Files picked before switching to the free plan are left out.
+      await completeRegistration(form, full ? photo : null, full ? doc : null, trxId, amount, payLater, finish);
     } catch (problem) {
       // A dropped connection mid-way: the account exists, so never leave the button spinning.
       console.error("[join]", problem);
@@ -257,7 +247,7 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
 
   const completeRegistration = async (
     form: FormData,
-    photo: PickedFile,
+    photo: PickedFile | null,
     doc: PickedFile | null,
     trxId: string,
     amount: number,
@@ -266,10 +256,10 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
   ) => {
     const phone = normalizeBdPhone(String(form.get("phone") ?? ""));
     const [photoUpload, docUpload] = await Promise.all([
-      uploadMemberPhoto(photo.file, locale),
+      photo ? uploadMemberPhoto(photo.file, locale) : null,
       doc ? uploadIdDocument(doc.file, locale) : null,
     ]);
-    if (!photoUpload.ok || (docUpload && !docUpload.ok)) {
+    if ((photoUpload && !photoUpload.ok) || (docUpload && !docUpload.ok)) {
       toast.error(t.join.uploadFailed);
       finish(payLater);
       return;
@@ -280,7 +270,7 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
     form.delete("confirm");
     form.set("locale", locale);
     form.set("phone", phone!);
-    form.set("photo_url", photoUpload.url);
+    if (photoUpload?.ok) form.set("photo_url", photoUpload.url);
     if (docUpload?.ok) {
       form.set("id_document_type", docType);
       form.set("id_document_path", docUpload.path);
@@ -335,52 +325,114 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
   }
 
   const fileLabels = { pickLabel: layout.filePick, changeLabel: layout.fileChange, addedLabel: layout.added };
-  const paidAmount = plan === "lifetime" ? Number(draft.amount) || null : due;
-  const term = plan !== "general" || !payNow ? null : months === 12 ? pay.yearOption : pay.monthOption(number(months));
+  const paidAmount = plan === "lifetime" ? Number(donation) || null : due;
 
   return (
     <form
       ref={formRef}
       onSubmit={submit}
-      // The fields stay uncontrolled; the preview only reads them as they change.
-      onChange={(event) => setDraft(readDraft(event.currentTarget))}
+      onChange={(event) => {
+        const key = errorOf[(event.target as HTMLElement & { name?: string }).name ?? ""];
+        if (key && errors[key]) setErrors((current) => ({ ...current, [key]: undefined }));
+      }}
       noValidate
-      className="grid gap-y-8 px-5 pt-8 pb-8 sm:px-8 lg:px-10 lg:pb-10 xl:grid-cols-[minmax(0,1fr)_24rem]"
+      className="space-y-5 px-4 pt-4 pb-6 sm:px-7"
     >
-      <div className="space-y-8 xl:col-start-1 xl:pr-8">
-        <fieldset>
-          <legend className="text-sm font-medium text-ink-700">{t.join.plan}</legend>
-          <div className="mt-2 grid gap-2 sm:grid-cols-3">
-            {memberPlans.map((option) => (
-              <label
-                key={option}
-                className={cn(
-                  "flex min-h-14 cursor-pointer items-start gap-3 rounded-lg border px-4 py-3 transition-ui",
-                  plan === option ? "border-brand-700 bg-brand-50" : "border-ink-200 bg-surface hover:border-brand-300"
-                )}
-              >
-                <input
-                  type="radio"
-                  name="plan"
-                  value={option}
-                  checked={plan === option}
-                  onChange={() => setPlan(option)}
-                  className="mt-1 size-4 shrink-0 accent-brand-800"
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-ink-900">{t.plans[option].name}</span>
-                  <span className="block text-xs text-ink-600">{planPrice[option]}</span>
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+      <fieldset>
+        <legend className="text-sm font-medium text-ink-700">{t.join.plan}</legend>
+        <div className="mt-1.5 grid gap-2 sm:grid-cols-3">
+          {memberPlans.map((option) => (
+            <label
+              key={option}
+              className={cn(
+                "flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 transition-ui sm:items-start",
+                plan === option ? "border-brand-700 bg-brand-50" : "border-ink-200 bg-surface hover:border-brand-300"
+              )}
+            >
+              <input
+                type="radio"
+                name="plan"
+                value={option}
+                checked={plan === option}
+                onChange={() => {
+                  setPlan(option);
+                  setErrors({});
+                }}
+                className="size-4 shrink-0 accent-brand-800 sm:mt-1"
+              />
+              {/* One line on a phone, so all three plans and the first field fit the screen. */}
+              <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3 sm:block">
+                <span className="block text-sm font-semibold text-ink-900">{t.plans[option].name}</span>
+                <span className="block text-xs text-ink-600">{planPrice[option]}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-700" aria-live="polite">
+          {t.plans[plan].points.map((point) => (
+            <li key={point} className="inline-flex items-center gap-1.5">
+              <Check className="size-3.5 shrink-0 text-success" aria-hidden="true" />
+              {point}
+            </li>
+          ))}
+          {plan === "free" && (
+            <li className="inline-flex items-center gap-1.5 text-ink-500">
+              <Minus className="size-3.5 shrink-0" aria-hidden="true" />
+              {t.plans.free.without}
+            </li>
+          )}
+        </ul>
+      </fieldset>
 
-        <PadSection id="join-basic" title={layout.basic}>
-          <div className={twoColumns}>
-            <Field label={t.join.name} required error={errors.name}>
-              {(props) => <Input {...props} name="full_name" autoComplete="name" maxLength={120} />}
+      <PadSection id="join-account" title={layout.account}>
+        <div className={twoColumns}>
+          <Field label={t.join.name} required error={errors.name}>
+            {(props) => <Input {...props} name="full_name" autoComplete="name" maxLength={120} />}
+          </Field>
+          <Field label={t.join.phone} required error={errors.phone}>
+            {(props) => (
+              <Input {...props} name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="01712345678" />
+            )}
+          </Field>
+          <Field label={t.join.email} required error={errors.email} className={full ? "md:col-span-2" : undefined}>
+            {(props) => (
+              <Input {...props} name="email" type="email" inputMode="email" autoComplete="email" placeholder="example@email.com" />
+            )}
+          </Field>
+          <Field
+            label={t.join.password}
+            required
+            helper={t.join.passwordHelp}
+            error={errors.password}
+            action={
+              <button
+                type="button"
+                onClick={() => setShowPassword((shown) => !shown)}
+                className="-my-3 inline-flex min-h-11 min-w-11 items-center justify-end gap-1.5 text-xs font-medium text-brand-700 hover:text-brand-800"
+              >
+                {showPassword ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+                {showPassword ? layout.hide : layout.show}
+                <span className="sr-only">{t.join.password}</span>
+              </button>
+            }
+          >
+            {(props) => (
+              <Input {...props} name="password" type={showPassword ? "text" : "password"} autoComplete="new-password" />
+            )}
+          </Field>
+          {full && (
+            <Field label={t.join.confirm} required error={errors.confirm}>
+              {(props) => (
+                <Input {...props} name="confirm" type={showPassword ? "text" : "password"} autoComplete="new-password" />
+              )}
             </Field>
+          )}
+        </div>
+      </PadSection>
+
+      {full && (
+        <PadSection id="join-about" title={layout.about}>
+          <div className={twoColumns}>
             <ProfessionField
               locale={locale}
               required
@@ -389,73 +441,156 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
               otherError={errors.professionOther}
             />
             <Field label={t.join.district}>
-              {(props) => <DistrictPicker locale={locale} control={props} onChange={setDistrict} />}
+              {(props) => <DistrictPicker locale={locale} control={props} />}
             </Field>
-            <Field label={t.join.phone} required helper={t.join.phoneHelp} error={errors.phone}>
+            <div className="md:col-span-2">
+              <UploadRow
+                {...fileLabels}
+                locale={locale}
+                label={identity.photo}
+                required
+                round
+                help={identity.photoHelp}
+                icon={Camera}
+                accept={IMAGES}
+                picked={photo}
+                error={errors.photo}
+                onPick={(file) => pickFile(file, "photo")}
+              />
+            </div>
+          </div>
+        </PadSection>
+      )}
+
+      {payNow && (
+        <PadSection id="join-payment" title={layout.payment}>
+          <div className="flex flex-col items-center gap-4 rounded-lg border border-brand-200 bg-brand-50 p-4 sm:flex-row">
+            {settings.qr_image_url && (
+              // Large on purpose: the picture is the bank's whole poster,
+              // and a phone has to read the small code in the middle of it.
+              <a
+                href={settings.qr_image_url}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={t.join.qrOpen}
+                className="relative block size-64 shrink-0 overflow-hidden rounded-md border border-brand-200 bg-white"
+              >
+                <Image
+                  src={settings.qr_image_url}
+                  alt="Bangla QR"
+                  fill
+                  sizes="256px"
+                  unoptimized={!isOwnStorageUrl(settings.qr_image_url)}
+                  className="object-contain p-1"
+                />
+              </a>
+            )}
+            <div className="w-full min-w-0 flex-1 space-y-3 text-sm text-brand-900">
+              {plan === "general" ? (
+                <>
+                  <Field label={pay.months} required>
+                    {(props) => (
+                      <Select {...props} value={months} onChange={(event) => setMonths(Number(event.target.value))}>
+                        <option value={12}>
+                          {pay.yearOption} — {formatTaka(settings.yearly_fee, locale)}
+                        </option>
+                        {Array.from({ length: 11 }, (_, i) => i + 1).map((n) => (
+                          <option key={n} value={n}>
+                            {pay.monthOption(number(n))} — {formatTaka(settings.monthly_fee * n, locale)}
+                          </option>
+                        ))}
+                      </Select>
+                    )}
+                  </Field>
+                  <p aria-live="polite" className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="font-medium">{pay.amountDue}</span>
+                    <span className="font-display text-3xl leading-tight">{formatTaka(due, locale)}</span>
+                    <span className="text-xs">{pay.includesAdmission(formatTaka(settings.admission_fee, locale))}</span>
+                  </p>
+                </>
+              ) : (
+                <Field label={pay.donation} helper={pay.donationHelp} required error={errors.amount}>
+                  {(props) => (
+                    <Input
+                      {...props}
+                      name="amount"
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      step={1}
+                      value={donation}
+                      onChange={(event) => setDonation(event.target.value)}
+                    />
+                  )}
+                </Field>
+              )}
+              <p>
+                {t.join.payHelp} {settings.qr_image_url && pay.scanHelp}
+              </p>
+              {(settings.pay_to_name || settings.pay_to_number) && (
+                <p>
+                  {pay.payTo}: {settings.pay_to_name}
+                  {settings.pay_to_name && settings.pay_to_number ? " · " : ""}
+                  <span className="font-semibold tabular-nums">{settings.pay_to_number}</span>
+                </p>
+              )}
+              {instructions && <p className="whitespace-pre-line">{instructions}</p>}
+            </div>
+          </div>
+
+          <div className={twoColumns}>
+            <Field label={pay.method} required>
               {(props) => (
-                <Input {...props} name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="01712345678" />
+                <Select {...props} name="method" defaultValue="bkash">
+                  {paymentMethods.map((method) => (
+                    <option key={method} value={method}>
+                      {paymentMethodLabels[method][locale]}
+                    </option>
+                  ))}
+                </Select>
               )}
             </Field>
-            <Field label={t.join.email} required error={errors.email}>
+            <Field label={pay.trxId} helper={pay.trxHelp} required error={errors.trx}>
               {(props) => (
-                <Input {...props} name="email" type="email" inputMode="email" autoComplete="email" placeholder="example@email.com" />
+                <Input
+                  {...props}
+                  name="trx_id"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  maxLength={40}
+                  className={cn(props.className, "font-mono tracking-wide uppercase")}
+                />
               )}
             </Field>
             <UploadRow
               {...fileLabels}
               locale={locale}
-              label={identity.photo}
-              required
-              round
-              help={identity.photoHelp}
-              icon={Camera}
-              accept={IMAGES}
-              picked={photo}
-              error={errors.photo}
-              onPick={(file) => pickFile(file, "photo")}
+              label={layout.receipt}
+              optional={identity.optional}
+              help={layout.receiptHelp}
+              icon={Receipt}
+              accept={IMAGES_OR_PDF}
+              picked={receipt}
+              error={errors.receipt}
+              onPick={(file) => pickFile(file, "receipt")}
             />
-            <Field
-              label={t.join.password}
-              required
-              helper={t.join.passwordHelp}
-              error={errors.password}
-              action={
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((shown) => !shown)}
-                  className="-my-3 inline-flex min-h-11 min-w-11 items-center justify-end text-brand-700 hover:text-brand-800"
-                  aria-pressed={showPassword}
-                >
-                  {showPassword ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
-                  <span className="sr-only">
-                    {locale === "bn"
-                      ? showPassword ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখুন"
-                      : showPassword ? "Hide password" : "Show password"}
-                  </span>
-                </button>
-              }
-            >
-              {(props) => (
-                <Input {...props} name="password" type={showPassword ? "text" : "password"} autoComplete="new-password" />
-              )}
-            </Field>
-            <Field label={t.join.confirm} required error={errors.confirm}>
-              {(props) => (
-                <Input {...props} name="confirm" type={showPassword ? "text" : "password"} autoComplete="new-password" />
-              )}
+            <Field label={pay.paidFrom}>
+              {(props) => <Input {...props} name="paid_from" inputMode="tel" maxLength={40} />}
             </Field>
           </div>
-          <p className="text-xs text-ink-500">{layout.accountHint}</p>
         </PadSection>
+      )}
 
-        <PadSection id="join-verify" title={payNow ? layout.verifyPay : layout.verify}>
+      {full && (
+        <PadSection id="join-extra" title={layout.extra}>
+          <RoleChips locale={locale} />
           <div className={twoColumns}>
-            <div className={cn("space-y-5", !payNow && "md:col-span-2")}>
+            <div className={cn("space-y-2", !doc && "md:col-span-2")}>
               <UploadRow
                 {...fileLabels}
                 locale={locale}
                 label={layout.proofLabel}
-                optional={identity.optional}
                 help={identity.docHelp}
                 icon={IdCard}
                 accept={IMAGES_OR_PDF}
@@ -463,147 +598,31 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
                 error={errors.doc}
                 onPick={(file) => pickFile(file, "doc")}
               />
-              <p className="-mt-3 text-xs text-ink-500">{layout.proofPrivate}</p>
-              {/* Asked once there is a document to name. */}
-              {doc && (
-                <Field label={identity.docType} required error={errors.docType}>
-                  {(props) => (
-                    <Select
-                      {...props}
-                      name="id_document_type"
-                      value={docType}
-                      onChange={(event) => {
-                        setDocType(event.target.value as IdDocumentType | "");
-                        if (event.target.value) setErrors((current) => ({ ...current, docType: undefined }));
-                      }}
-                    >
-                      <option value="">{identity.choose}</option>
-                      {idDocumentTypes.map((option) => (
-                        <option key={option} value={option}>
-                          {idDocumentLabels[option][locale]}
-                        </option>
-                      ))}
-                    </Select>
-                  )}
-                </Field>
-              )}
+              <p className="text-xs text-ink-500">{layout.proofPrivate}</p>
             </div>
-
-            {payNow &&
-              (plan === "general" ? (
-                <Field label={pay.months} required>
-                  {(props) => (
-                    <Select {...props} value={months} onChange={(event) => setMonths(Number(event.target.value))}>
-                      <option value={12}>
-                        {pay.yearOption} — {formatTaka(settings.yearly_fee, locale)}
-                      </option>
-                      {Array.from({ length: 11 }, (_, i) => i + 1).map((n) => (
-                        <option key={n} value={n}>
-                          {pay.monthOption(number(n))} — {formatTaka(settings.monthly_fee * n, locale)}
-                        </option>
-                      ))}
-                    </Select>
-                  )}
-                </Field>
-              ) : (
-                <Field label={pay.donation} helper={pay.donationHelp} required error={errors.amount}>
-                  {(props) => <Input {...props} name="amount" type="number" inputMode="numeric" min={1} step={1} />}
-                </Field>
-              ))}
-
-            {payNow && (
-              <div className="flex flex-col items-center gap-5 rounded-lg border border-brand-200 bg-brand-50 p-4 sm:flex-row md:col-span-2">
-                {settings.qr_image_url && (
-                  // Large on purpose: the picture is the bank's whole poster,
-                  // and a phone has to read the small code in the middle of it.
-                  <a
-                    href={settings.qr_image_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label={t.join.qrOpen}
-                    className="relative block size-64 shrink-0 overflow-hidden rounded-md border border-brand-200 bg-white"
+            {/* Asked once there is a document to name. */}
+            {doc && (
+              <Field label={identity.docType} required error={errors.docType}>
+                {(props) => (
+                  <Select
+                    {...props}
+                    name="id_document_type"
+                    value={docType}
+                    onChange={(event) => {
+                      setDocType(event.target.value as IdDocumentType | "");
+                      if (event.target.value) setErrors((current) => ({ ...current, docType: undefined }));
+                    }}
                   >
-                    <Image
-                      src={settings.qr_image_url}
-                      alt="Bangla QR"
-                      fill
-                      sizes="256px"
-                      unoptimized={!isOwnStorageUrl(settings.qr_image_url)}
-                      className="object-contain p-1"
-                    />
-                  </a>
+                    <option value="">{identity.choose}</option>
+                    {idDocumentTypes.map((option) => (
+                      <option key={option} value={option}>
+                        {idDocumentLabels[option][locale]}
+                      </option>
+                    ))}
+                  </Select>
                 )}
-                <div className="w-full min-w-0 flex-1 space-y-3 text-sm text-brand-900">
-                  {plan === "general" && (
-                    <div aria-live="polite">
-                      <p className="font-medium">{pay.amountDue}</p>
-                      <p className="font-display text-4xl leading-tight">{formatTaka(due, locale)}</p>
-                      <p>{pay.includesAdmission(formatTaka(settings.admission_fee, locale))}</p>
-                    </div>
-                  )}
-                  <p>{t.join.payHelp}</p>
-                  {settings.qr_image_url && <p>{pay.scanHelp}</p>}
-                  {(settings.pay_to_name || settings.pay_to_number) && (
-                    <p>
-                      {pay.payTo}: {settings.pay_to_name}
-                      {settings.pay_to_name && settings.pay_to_number ? " · " : ""}
-                      <span className="font-semibold tabular-nums">{settings.pay_to_number}</span>
-                    </p>
-                  )}
-                  {instructions && <p className="whitespace-pre-line">{instructions}</p>}
-                </div>
-              </div>
+              </Field>
             )}
-
-            {payNow && (
-              <>
-                <Field label={pay.method} required>
-                  {(props) => (
-                    <Select {...props} name="method" defaultValue="bkash">
-                      {paymentMethods.map((method) => (
-                        <option key={method} value={method}>
-                          {paymentMethodLabels[method][locale]}
-                        </option>
-                      ))}
-                    </Select>
-                  )}
-                </Field>
-                <Field label={pay.trxId} helper={pay.trxHelp} required error={errors.trx}>
-                  {(props) => (
-                    <Input
-                      {...props}
-                      name="trx_id"
-                      autoComplete="off"
-                      autoCapitalize="characters"
-                      spellCheck={false}
-                      maxLength={40}
-                      className={cn(props.className, "font-mono tracking-wide uppercase")}
-                    />
-                  )}
-                </Field>
-                <UploadRow
-                  {...fileLabels}
-                  locale={locale}
-                  label={layout.receipt}
-                  optional={identity.optional}
-                  help={layout.receiptHelp}
-                  icon={Receipt}
-                  accept={IMAGES_OR_PDF}
-                  picked={receipt}
-                  error={errors.receipt}
-                  onPick={(file) => pickFile(file, "receipt")}
-                />
-                <Field label={pay.paidFrom}>
-                  {(props) => <Input {...props} name="paid_from" inputMode="tel" maxLength={40} />}
-                </Field>
-              </>
-            )}
-          </div>
-        </PadSection>
-
-        <PadSection id="join-extra" title={layout.extra}>
-          <RoleChips locale={locale} />
-          <div className={twoColumns}>
             <Field label={t.join.bloodGroup}>
               {(props) => (
                 <Select {...props} name="blood_group" defaultValue="">
@@ -629,46 +648,9 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
             </Field>
           </div>
         </PadSection>
-      </div>
+      )}
 
-      {/* The slip: torn off along the dashed edge, beside the form or under it. */}
-      <div className="border-t-2 border-dashed border-ink-300 pt-8 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:border-t-0 xl:border-l-2 xl:pt-0 xl:pl-8">
-        <JoinPreview
-          locale={locale}
-          plan={plan}
-          planDetail={term}
-          payNow={payNow}
-          name={draft.name}
-          profession={professionLabel(draft.profession || null, locale, draft.professionOther)}
-          district={districtLabel(district, locale)}
-          photo={photo?.preview ?? null}
-          hasDoc={Boolean(doc)}
-          receipt={receipt}
-          trx={draft.trx}
-          method={draft.method}
-          amount={paidAmount}
-        />
-      </div>
-
-      <div className="space-y-4 xl:col-start-1 xl:pr-8">
-        <div className="rounded-lg border border-brand-200 bg-brand-50 p-4">
-          <h2 className="font-sans text-base font-semibold text-brand-900">{layout.includes}</h2>
-          <ul className="mt-2 grid gap-x-6 gap-y-1.5 text-sm text-brand-900 sm:grid-cols-2">
-            {t.plans[plan].points.map((point) => (
-              <li key={point} className="flex items-start gap-2">
-                <Check className="mt-1 size-4 shrink-0 text-brand-700" aria-hidden="true" />
-                {point}
-              </li>
-            ))}
-            {plan === "free" && (
-              <li className="flex items-start gap-2 text-ink-600">
-                <Minus className="mt-1 size-4 shrink-0" aria-hidden="true" />
-                {t.plans.free.without}
-              </li>
-            )}
-          </ul>
-        </div>
-
+      <div className="space-y-3">
         {/* Beside the button that was just pressed, not at the top of a long form. */}
         {errors.form && (
           <div role="alert" className="rounded-lg border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger">
@@ -685,24 +667,20 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
           {pending && <Loader2 className="animate-spin" aria-hidden="true" />}
           {pending
             ? t.join.submitting
-            : payNow && paidAmount
-              ? layout.submitPaid(formatTaka(paidAmount, locale))
-              : layout.submit}
+            : !full
+              ? layout.submitFree
+              : payNow && paidAmount
+                ? layout.submitPaid(formatTaka(paidAmount, locale))
+                : layout.submit}
         </Button>
 
-        <div className="space-y-1.5 text-xs leading-relaxed text-ink-600">
-          {(payNow || plan === "free") && (
-            <p className="flex items-start gap-1.5">
-              <Check className="mt-0.5 size-3.5 shrink-0 text-brand-700" aria-hidden="true" />
-              {payNow ? layout.afterPaid : layout.afterFree}
-            </p>
-          )}
-          <p>{t.join.privacy}</p>
-        </div>
+        <p className="text-xs leading-relaxed text-ink-600">
+          {!full ? layout.afterFree : payNow ? layout.afterPaid : layout.afterPayLater} {t.join.privacy}
+        </p>
 
         <p className="text-center text-sm text-ink-600">
           {t.page.haveAccount}{" "}
-          <Link href={`/${locale}/login`} className="font-semibold text-brand-700 hover:underline">
+          <Link href={`/${locale}/login`} className="inline-flex min-h-11 items-center font-semibold text-brand-700 hover:underline">
             {t.page.login}
           </Link>
         </p>
@@ -712,21 +690,13 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
 }
 
 // From md: in anything narrower an upload row has no room for its own text.
-const twoColumns = "grid gap-x-6 gap-y-5 md:grid-cols-2";
+const twoColumns = "grid gap-x-5 gap-y-4 md:grid-cols-2";
 
 /** A part of the sheet: ruled off from the one above, under a plain heading. */
-function PadSection({
-  id,
-  title,
-  children,
-}: {
-  id: string;
-  title: string;
-  children: React.ReactNode;
-}) {
+function PadSection({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
-    <section aria-labelledby={id} className="space-y-5 border-t border-ink-200 pt-7">
-      <h2 id={id} className="font-sans text-lg font-semibold text-brand-900">
+    <section aria-labelledby={id} className="space-y-3 border-t border-ink-200 pt-4">
+      <h2 id={id} className="font-sans text-base font-semibold text-brand-900">
         {title}
       </h2>
       {children}

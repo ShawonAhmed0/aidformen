@@ -18,6 +18,7 @@ import {
   hasIdCard,
   isExpiringSoon,
   memberStanding,
+  needsCardDetails,
   paymentMethodLabels,
   planLabels,
   type PaidPlan,
@@ -64,7 +65,14 @@ export default async function AccountPage({
             <h2 className="text-xl text-ink-900">{t.account.completeTitle}</h2>
             <p className="mt-1 text-sm text-ink-600">{t.account.completeBody}</p>
             <div className="mt-6">
-              <MemberProfileForm locale={lang} member={null} email={mine.email} prefill={mine.prefill} />
+              <MemberProfileForm
+                locale={lang}
+                member={null}
+                email={mine.email}
+                prefill={mine.prefill}
+                // ?pay= is set when a paid sign-up didn't finish.
+                photoRequired={pay === "general" || pay === "lifetime"}
+              />
             </div>
           </Card>
         </Container>
@@ -175,13 +183,23 @@ export default async function AccountPage({
                 {payTitle}
               </h2>
               <div className="mt-6">
-                <PaymentForm
-                  locale={lang}
-                  settings={settings}
-                  plans={payable}
-                  defaultPlan={pay === "lifetime" ? "lifetime" : "general"}
-                  withAdmission={!member.member_code && !hasApproved}
-                />
+                {needsCardDetails(member) ? (
+                  <div className="rounded-lg border border-brand-200 bg-brand-50 p-4">
+                    <p className="font-semibold text-brand-900">{t.account.cardDetailsTitle}</p>
+                    <p className="mt-1 text-sm text-brand-900">{t.account.cardDetailsBody}</p>
+                    <a href="#profile" className={buttonVariants({ size: "md", className: "mt-3" })}>
+                      {t.account.cardDetailsAction}
+                    </a>
+                  </div>
+                ) : (
+                  <PaymentForm
+                    locale={lang}
+                    settings={settings}
+                    plans={payable}
+                    defaultPlan={pay === "lifetime" ? "lifetime" : "general"}
+                    withAdmission={!member.member_code && !hasApproved}
+                  />
+                )}
               </div>
             </Card>
           )
@@ -219,10 +237,10 @@ export default async function AccountPage({
           )}
         </Card>
 
-        <Card padded="lg">
+        <Card padded="lg" id="profile" className="scroll-mt-24">
           <h2 className="text-xl text-ink-900">{t.account.profileTitle}</h2>
           <div className="mt-6">
-            <MemberProfileForm locale={lang} member={member} email={mine.email} />
+            <MemberProfileForm locale={lang} member={member} email={mine.email} photoRequired={member.plan !== "free"} />
           </div>
         </Card>
       </Container>

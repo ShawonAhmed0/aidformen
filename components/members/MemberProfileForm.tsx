@@ -44,12 +44,15 @@ export function MemberProfileForm({
   member,
   email,
   prefill,
+  photoRequired,
 }: {
   locale: "bn" | "en";
   member: MemberRow | null;
   email: string | null;
   /** From the sign-up, for an account whose profile was never written. */
   prefill?: Prefill;
+  /** Free accounts may go without one: the photo is for the ID card. */
+  photoRequired: boolean;
 }) {
   const t = membershipCopy[locale].profile;
   const involvement = membershipCopy[locale].involvement;
@@ -113,7 +116,7 @@ export function MemberProfileForm({
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const found = {
-      photo: photo ? undefined : identity.errPhoto,
+      photo: photo || !photoRequired ? undefined : identity.errPhoto,
       docType: docPath && !docType ? identity.errDocType : undefined,
     };
     setErrors(found);
@@ -163,7 +166,11 @@ export function MemberProfileForm({
           <div className="space-y-2">
             <span className="flex items-center gap-1.5 text-sm font-medium text-ink-700">
               {t.photo}
-              <span className="text-danger" aria-hidden="true">*</span>
+              {photoRequired ? (
+                <span className="text-danger" aria-hidden="true">*</span>
+              ) : (
+                <span className="font-normal text-ink-500">{identity.optional}</span>
+              )}
             </span>
             <div className="flex flex-wrap gap-2">
               <Button

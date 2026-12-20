@@ -363,6 +363,15 @@ export function isExpiringSoon(
   return left > 0 && left <= RENEWAL_WINDOW_DAYS * 86_400_000;
 }
 
+/**
+ * A free account is opened without a photo or profession; both are needed
+ * before its first payment, which is what leads to an ID card. Someone who
+ * already has a member ID is never held up, so renewals always go through.
+ */
+export function needsCardDetails(member: Pick<MemberRow, "member_code" | "photo_url" | "profession">) {
+  return !member.member_code && !(member.photo_url && member.profession);
+}
+
 /** A card is issued to members who have an ID and are in good standing. */
 export function hasIdCard(member: Pick<MemberRow, "plan" | "expires_at" | "member_code">) {
   const standing = memberStanding(member);

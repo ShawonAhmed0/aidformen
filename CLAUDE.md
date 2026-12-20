@@ -333,26 +333,27 @@ Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
 
 ### Joining: photo, proof of identity, bKash (migration 0028)
 
-- Every profile needs a card photo. A **proof of identity** (NID, passport
-  or birth certificate: `id_document_type` + `id_document_path`) is
-  **optional** (the client turned the requirement off); one that is given
-  needs its type. `saveMemberProfile` refuses a profile without a photo; the
-  profile form asks for it too, since it is where a failed sign-up finishes.
+- **A free account is four fields** (name, mobile, email, password with a
+  Show button). Photo, profession and roles are asked only on a paid plan,
+  since the photo is for the ID card. Someone upgrading must add photo and
+  profession first: `needsCardDetails` swaps the account page's payment form
+  for a link to the profile, and `submitMemberPayment` refuses without them.
+  Anyone who already has a member ID is never held up by it.
+  `saveMemberProfile` allows no photo only for a free account that never had
+  one.
+- A **proof of identity** (NID, passport or birth certificate:
+  `id_document_type` + `id_document_path`) is **optional** (the client turned
+  the requirement off); one that is given needs its type.
 - The document lives in the private `member-documents` bucket under
   `<uid>/…`, opened by signed link (admin member page, the payment queue,
   the member's own "View"). A CHECK keeps the stored path in the member's own folder. Never
   on the card, the verify page or the exports.
-- **`/join` is a letterhead pad** (`MembershipPad`): bound top edge, logo,
-  foundation name, contact details from `site_settings`, date line, then the
-  form on the same sheet. `NavBar` returns null on that path, so the pad
-  carries the link home (the logo) and the language switch. The date is read
-  in the browser (`PadDate`): the page is static.
-- `JoinForm` is ruled sections beside a sticky draft slip (`JoinPreview`),
-  side by side from `xl` only; below that the slip sits above the submit
-  button. The fields stay uncontrolled: the form's `onChange` reads the few
-  values the slip shows, and `DistrictPicker` reports its choice through
-  `onChange` (its hidden input fires no event). The slip never shows a member
-  ID, a receipt number or "verified": those come with approval.
+- **`/join` is a sheet on a pad** (`MembershipPad`): bound top edge, small
+  logo, title, language switch, then the form. The client had the letterhead
+  and the live draft profile taken out to shorten it; don't bring them back.
+  `NavBar` returns null on that path, so the logo is the way home.
+- `JoinForm` is one set of uncontrolled fields, so what was typed survives a
+  change of plan. An error clears as soon as its field is edited (`errorOf`).
 - Photo, proof and receipt are `UploadRow`s; the profile form keeps its own
   `PhotoPicker` / `IdDocumentPicker`. Both forms share `ProfessionField` and
   `RoleChips` (`InvolvementFields` is the two together).
