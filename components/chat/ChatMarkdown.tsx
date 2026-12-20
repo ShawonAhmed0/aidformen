@@ -17,8 +17,9 @@ import type { Locale } from "@/lib/i18n/config";
  * Everything is built as React nodes, never `dangerouslySetInnerHTML`, so a
  * reply that contains HTML is shown as text rather than mounted.
  *
- * `[title](path)` becomes a link only when the path is one of the admin's
- * article links (`links`, locale-less). Anything else — an invented path,
+ * `[title](path)` becomes a link only when the path is on `links`
+ * (locale-less): the admin's article links, the site's posts and the few
+ * pages the prompt offers. Anything else — an invented path,
  * another host, `javascript:` — keeps its title as plain text.
  */
 

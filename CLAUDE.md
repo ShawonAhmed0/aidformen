@@ -504,14 +504,43 @@ parsing those components as sRGB gives a confidently wrong answer.
   `.env.local`, gitignored) never leaves the server. Public route, so it is
   size-capped and rate limited (12/min/IP, in-process — a spend guard, not a
   security control).
+- **Help first, ask little** (`lib/chat/prompt.ts`). The bot used to answer a
+  problem with a list of questions: the brief opened with an intake script
+  (name, address, documents) and the prompt said "answer only from the
+  brief". Now the rules say: steps first, at most one question, never ask
+  for name/phone/address/documents (the chat form took name and phone), and
+  general practical steps are allowed; section numbers, deadlines, fees and
+  "file this case" are not, unless the reference or a post states them.
+  Contact details once a conversation, then "the number above".
 - The brief is admin-authored at `/admin/chatbot` and injected between explicit
-  markers, labelled as data. The model answers **only** from it and refuses
-  out-of-scope legal questions.
+  markers, labelled as data. The rules tell the model to ignore any intake
+  script, sample reply or placeholder in it but keep its facts (e.g. which
+  services are paid); a brief that still carries a script can leak it on a
+  bare greeting, so keep scripts out of it.
+- **The bot reads the site**: every published post (40 newest) goes into the
+  cached prompt as link + type/topic/date + an excerpt
+  (`sitePostsBlock`, `lib/chat/site-knowledge.ts`; the English body when there
+  is one, since Bengali costs ~4× the tokens), plus the site's contact details
+  and four pages (`chatSitePages`). Per turn, `relatedPosts` scores posts
+  against the visitor's last three messages (title/topic hits weigh 3×, crude
+  stemming) and names the best three in the uncached block after the
+  breakpoint; the model judges the fit. Without that nudge it rarely linked
+  the matching case study. Post links are the short `/[lang]/p/<8 hex>` form;
+  the public layout adds every post and page path to the widget's link
+  allow-list.
 - Model params differ per model — see `chatModels` in `lib/types/chatbot.ts`.
   Haiku 4.5 **rejects** `effort`. Add new models to that table, not inline.
-- Thinking off + Haiku + `max_tokens` 800 + 6-turn history ≈ **$3.52 / 1000
-  messages** (Opus 5 with thinking was $21.28). Prompt caching is currently
-  inert: the brief is ~1150 tokens, below Haiku's 4096 minimum prefix.
+- History is the last `2 × max_turns` messages, trimmed to start on a user
+  turn. `max_tokens` is 2000: Bengali runs ~6 tokens a word.
+- Cost (Haiku 4.5, Dec 2026): the cached prompt is ~10.8k tokens in Bengali,
+  ~7k in English, so caching now works (Haiku's minimum is 4096). Per 1000
+  messages: **~$17 cold / ~$4.50 warm (bn), ~$10 / ~$2 (en)** — was $3.52
+  before posts went in. The cache lives 5 minutes, so at a few chats a day
+  most first messages are cold. Posts are the bulk (~6.5k tokens in bn): trim
+  `POST_LIMIT` / `EXCERPT_CHARS` if spend matters.
+- Test prompt changes **offline** (a script calling the SDK with
+  `systemPrompt` + `visitorPrompt`), never through `/api/chat`: every chat
+  there becomes a real Problem-feed row.
 - Replies render through `components/chat/ChatMarkdown.tsx` — a tiny renderer
   for the subset the model emits. React nodes only, never
   `dangerouslySetInnerHTML`.
@@ -522,9 +551,7 @@ parsing those components as sRGB gives a confidently wrong answer.
   prompt grouped by type and the model picks: the stored category is tagged
   after the reply, too late to choose by. `ChatMarkdown` makes
   `[title](path)` clickable only when the path is on that list (new tab: the
-  chat lives only in page memory); anything else stays plain text. With no
-  links the prompt is exactly what it was before (`lib/chat/prompt.ts`).
-  Each link adds ~100 input tokens to every message (~$0.10 per 1000
+  chat lives only in page memory); anything else stays plain text. Each link adds ~100 input tokens to every message (~$0.10 per 1000
   messages on Haiku 4.5); a full 80 is ~8k tokens.
 
 ### Intake and the Problem feed

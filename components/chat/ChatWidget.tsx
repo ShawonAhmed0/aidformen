@@ -57,7 +57,7 @@ type ChatWidgetProps = {
     disclaimer: string;
     /** Null when chats are never deleted: then no time limit is promised. */
     historyRetentionDays: number | null;
-    /** Locale-less paths of the admin's article links: the only reply links made clickable. */
+    /** Locale-less paths the prompt offers (article links, posts, pages): the only reply links made clickable. */
     articlePaths: string[];
     labels: {
         open: string;

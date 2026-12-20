@@ -3,10 +3,13 @@ import { after } from "next/server";
 
 import { readArticleLinks } from "@/lib/chat/article-links";
 import { isBot, withinSharedLimit } from "@/lib/chat/guard";
-import { systemPrompt } from "@/lib/chat/prompt";
+import { systemPrompt, visitorPrompt } from "@/lib/chat/prompt";
+import { relatedPosts, sitePostsBlock } from "@/lib/chat/site-knowledge";
 import { tagConversation } from "@/lib/chat/tagging";
+import { getArchiveEntries } from "@/lib/content/archive";
 import { getChatbotSettings } from "@/lib/content/chatbot";
-import { isLocale, type Locale } from "@/lib/i18n/config";
+import { getSiteSettings } from "@/lib/content/queries";
+import { isLocale, pick, type Locale } from "@/lib/i18n/config";
 import { createClient } from "@/lib/supabase/server";
 import {
   chatModelConfig,
@@ -239,6 +242,16 @@ export async function POST(request: Request) {
 
   const lastUserMessage = messages[messages.length - 1].content;
 
+  // The whole conversation, so the bot never asks again for something the
+  // visitor said at the start: max_turns bounds it (12 turns of at most
+  // 1000 characters). The cap only guards against a padded request, and a
+  // cut must still start on the visitor's turn.
+  const history = messages.slice(-2 * settings.max_turns);
+  while (history.length && history[0].role === "assistant") history.shift();
+
+  // Both cached across visitors; an empty list only means no posts in the prompt.
+  const [posts, site] = await Promise.all([getArchiveEntries(), getSiteSettings()]);
+
   const client = new Anthropic({ apiKey });
 
   const encoder = new TextEncoder();
@@ -263,11 +276,10 @@ export async function POST(request: Request) {
         // visitor sees words appear rather than a spinner.
         const run = client.messages.stream({
           model: settings.model,
-          // A grounded answer is capped at 120 words by the prompt. This is
-          // roughly double that in Bengali, which tokenises less efficiently
-          // than English — enough headroom to never truncate mid-sentence,
-          // low enough to bound a runaway reply.
-          max_tokens: 800,
+          // The prompt caps a reply at 150 words, but Bengali takes about six
+          // tokens a word (~900 for that), and a reply the visitor asked to
+          // expand needs room to finish. Still bounds a runaway reply.
+          max_tokens: 2000,
           // Only sent where it is accepted: Haiku 4.5 rejects it outright.
           ...(config?.supportsEffort ? { output_config: { effort: "low" as const } } : {}),
           // There is nothing to reason about when every answer must come from
@@ -279,22 +291,42 @@ export async function POST(request: Request) {
           system: [
             {
               type: "text",
-              text: systemPrompt(
+              text: systemPrompt({
                 locale,
                 botName,
                 brief,
                 disclaimer,
-                readArticleLinks(settings.article_links)
-              ),
-              // The brief is byte-identical on every request, so caching it
-              // makes repeat questions much cheaper. Below the model's minimum
-              // prefix it simply will not cache — no error, no benefit.
+                articles: readArticleLinks(settings.article_links),
+                posts: sitePostsBlock(posts, locale),
+                contact: {
+                  emergencyPhone: site?.emergency_phone ?? null,
+                  phone: site?.contact_phone ?? null,
+                  email: site?.contact_email ?? null,
+                  address: site ? pick(locale, site.address, site.address_en) || null : null,
+                },
+              }),
+              // Byte-identical for every visitor in a language until a post or
+              // a setting changes. With the site's posts in it the block is past
+              // Haiku's 4096-token minimum, so the rest of a conversation reads
+              // it from the cache at a tenth of the price.
               cache_control: { type: "ephemeral" },
             },
+            // After the cache breakpoint: it differs per visitor and turn.
+            {
+              type: "text",
+              text: visitorPrompt(
+                visitorName,
+                relatedPosts(
+                  posts,
+                  // The latest few things the visitor said, so a follow-up
+                  // ("what about bail?") is matched in context.
+                  history.filter((m) => m.role === "user").slice(-3).map((m) => m.content).join("\n"),
+                  locale
+                )
+              ),
+            },
           ],
-          // Enough for a follow-up to make sense, without resending a long
-          // transcript on every turn. Each turn is billed as input.
-          messages: messages.slice(-6),
+          messages: history,
         });
 
         for await (const event of run) {
@@ -307,6 +339,7 @@ export async function POST(request: Request) {
         }
 
         const final = await run.finalMessage();
+        if (final.stop_reason === "max_tokens") console.warn("[chat] reply hit max_tokens");
 
         // A safety classifier declined. The visitor gets a neutral line rather
         // than an empty bubble; the category goes to the log only.
