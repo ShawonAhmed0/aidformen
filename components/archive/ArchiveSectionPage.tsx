@@ -10,6 +10,7 @@ import { Section } from "@/components/ui/section";
 import { getArchiveEntries } from "@/lib/content/archive";
 import { formatYear, type Locale } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionary";
+import { pageMetadata } from "@/lib/seo";
 import {
   archiveSectionPath,
   archiveSubsections,
@@ -36,15 +37,9 @@ export async function archiveSectionMetadata(
   const { title, description } = copyFor(t, section);
   const path = archiveSectionPath(section);
 
-  return {
-    title,
-    description,
-    alternates: {
-      canonical: `/${lang}/${path}`,
-      languages: { bn: `/bn/${path}`, en: `/en/${path}` },
-    },
-    openGraph: { type: "website", url: `/${lang}/${path}`, title, description },
-  };
+  // ?type= and ?topic= only filter the list, so every view shares the
+  // section's own address.
+  return pageMetadata({ lang, path: (locale) => `/${locale}/${path}`, title, description });
 }
 
 /**

@@ -37,8 +37,10 @@ import {
 import { editorialPlainText } from "@/lib/editorial/plain-text";
 import { isLocale } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionary";
+import { jsonLd, pageMetadata, publishedDate, siteName, SITE_URL } from "@/lib/seo";
 import {
   archiveEntryHref,
+  archiveLanguages,
   archiveSectionPath,
   archiveShortPath,
   isArchiveSlug,
@@ -90,44 +92,26 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
   // Served at both /news/… and /research/…; the canonical is the entry's own
   // section, so the duplicate URL never competes with it in search.
-  const pathname = archiveEntryHref(lang, item);
-
-  return {
+  return pageMetadata({
+    lang,
+    path: (locale) => archiveEntryHref(locale, item),
     title: item.heading,
     description,
-    alternates: {
-      canonical: pathname,
-      languages: {
-        bn: archiveEntryHref("bn", item),
-        en: archiveEntryHref("en", item),
-      },
-    },
-    openGraph: {
-      type: "article",
-      url: pathname,
-      locale: lang === "bn" ? "bn_BD" : "en_US",
-      title: item.heading,
-      description,
-      ...(item.cover
-        ? { images: [{ url: item.cover, alt: item.heading }] }
-        : {}),
-    },
-    twitter: {
-      card: item.cover ? "summary_large_image" : "summary",
-      title: item.heading,
-      description,
-      ...(item.cover ? { images: [item.cover] } : {}),
-    },
-  };
+    image: item.cover ? { url: item.cover, alt: item.heading } : null,
+    type: "article",
+    publishedTime: item.dateIso,
+    languages: archiveLanguages(entry),
+  });
 }
 
 export default async function NewsDetailPage({ params }: Props) {
   const { lang, slug } = await params;
   if (!isLocale(lang) || !isArchiveSlug(slug)) notFound();
 
-  const [entry, t] = await Promise.all([
+  const [entry, t, name] = await Promise.all([
     getArchiveEntryBySlug(slug),
     getDictionary(lang),
+    siteName(lang),
   ]);
   if (!entry) notFound();
 
@@ -152,8 +136,44 @@ export default async function NewsDetailPage({ params }: Props) {
     ? item.photos.find((photo) => photo.url === item.cover)?.caption
     : undefined;
 
+  // What Google shows as an article result and its breadcrumb trail. The
+  // date is the one printed on the post; there is no "last edited" to give.
+  const url = `${SITE_URL}${archiveEntryHref(lang, item)}`;
+  const published = publishedDate(item.dateIso);
+  const foundation = { "@type": "Organization", name, url: SITE_URL };
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": item.section === "press_media" ? "NewsArticle" : "Article",
+        headline: item.heading,
+        description: descriptionFrom(item.body, item.pressReleaseBody, item.noticeBody, item.postEventBody),
+        ...(item.cover ? { image: [new URL(item.cover, SITE_URL).href] } : {}),
+        ...(published ? { datePublished: published } : {}),
+        inLanguage: lang,
+        mainEntityOfPage: url,
+        author: foundation,
+        publisher: { ...foundation, logo: { "@type": "ImageObject", url: `${SITE_URL}/logo.png` } },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: t.nav.home, item: `${SITE_URL}/${lang}` },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: item.section === "press_media" ? t.archive.pressMediaTab : t.archive.newsArchiveTab,
+            item: `${SITE_URL}/${lang}/${archiveSectionPath(item.section)}`,
+          },
+          { "@type": "ListItem", position: 3, name: item.heading, item: url },
+        ],
+      },
+    ],
+  };
+
   return (
     <main data-print-document className="bg-surface">
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(structuredData)} />
       <article data-lightbox>
         <ImageLightbox
           locale={lang}

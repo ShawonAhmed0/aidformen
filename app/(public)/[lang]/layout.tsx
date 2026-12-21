@@ -14,6 +14,7 @@ import { getDictionary } from "@/lib/i18n/dictionary";
 import { getSiteSettings } from "@/lib/content/queries";
 import { getChatbotSettings } from "@/lib/content/chatbot";
 import { isLocale, locales, localeHtmlLang, pick, pickBrand } from "@/lib/i18n/config";
+import { jsonLd, organizationId, siteName, SITE_URL } from "@/lib/seo";
 import "@/app/globals.css";
 
 /** Pre-render both locales at build time. */
@@ -48,22 +49,21 @@ export async function generateMetadata({
   });
 
   return {
-    metadataBase: new URL("https://aidformen.com"),
+    metadataBase: new URL(SITE_URL),
     title: { default: name, template: `%s | ${name}` },
     description,
-    // Tells search engines the two language versions are equivalents rather
-    // than duplicate content.
-    alternates: {
-      canonical: `/${lang}`,
-      languages: { bn: "/bn", en: "/en" },
-    },
+    // No canonical or alternates here: a page that set none would inherit
+    // the homepage's and tell search engines it was a copy of it. Each
+    // indexable page sets its own through pageMetadata().
     openGraph: {
       type: "website",
       locale: lang === "bn" ? "bn_BD" : "en_US",
       siteName: name,
       title: name,
       description,
+      images: [{ url: `/og/aidformen-${lang}.png`, width: 1200, height: 630, alt: name }],
     },
+    twitter: { card: "summary_large_image", images: [`/og/aidformen-${lang}.png`] },
   };
 }
 
@@ -86,8 +86,48 @@ export default async function PublicLayout({
     getArchiveEntries(),
   ]);
 
+  const other = lang === "bn" ? "en" : "bn";
+  const [name, otherName] = await Promise.all([siteName(lang, settings), siteName(other, settings)]);
+  const sameAs = [settings?.facebook_url, settings?.youtube_url].filter((url): url is string =>
+    Boolean(url && /^https:\/\//.test(url))
+  );
+  const address = pick(lang, settings?.address, settings?.address_en);
+  // Who runs the site, for search results and knowledge panels. Only what
+  // the admin has filled in: nothing here is guessed.
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "NGO",
+        "@id": organizationId,
+        name,
+        alternateName: otherName,
+        url: SITE_URL,
+        logo: { "@type": "ImageObject", url: `${SITE_URL}/logo.png`, width: 600, height: 600 },
+        description: pickBrand(lang, settings?.tagline, settings?.tagline_en, {
+          bn: t.meta.description,
+          en: t.meta.description,
+        }),
+        areaServed: { "@type": "Country", name: "Bangladesh" },
+        ...(settings?.contact_email ? { email: settings.contact_email } : {}),
+        ...(settings?.contact_phone ? { telephone: settings.contact_phone } : {}),
+        ...(address ? { address: { "@type": "PostalAddress", streetAddress: address, addressCountry: "BD" } } : {}),
+        ...(sameAs.length ? { sameAs } : {}),
+      },
+      {
+        "@type": "WebSite",
+        "@id": `${SITE_URL}/${lang}#website`,
+        url: `${SITE_URL}/${lang}`,
+        name,
+        inLanguage: lang,
+        publisher: { "@id": organizationId },
+      },
+    ],
+  };
+
   return (
     <Document lang={localeHtmlLang[lang]}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(structuredData)} />
       <div className="flex min-h-dvh flex-col">
         <a
           href="#main"

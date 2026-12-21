@@ -8,6 +8,7 @@ import { PageHero } from "@/components/PageHero";
 import { Section } from "@/components/ui/section";
 import { getMediaAssets } from "@/lib/content/media-library";
 import { isLocale } from "@/lib/i18n/config";
+import { pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata({
   params,
@@ -18,24 +19,12 @@ export async function generateMetadata({
   if (!isLocale(lang)) return {};
 
   const labels = getMediaLibraryLabels(lang);
-
-  return {
+  return pageMetadata({
+    lang,
+    path: (locale) => `/${locale}/media-archive`,
     title: labels.title,
     description: labels.description,
-    alternates: {
-      canonical: `/${lang}/media-archive`,
-      languages: {
-        bn: "/bn/media-archive",
-        en: "/en/media-archive",
-      },
-    },
-    openGraph: {
-      type: "website",
-      url: `/${lang}/media-archive`,
-      title: labels.title,
-      description: labels.description,
-    },
-  };
+  });
 }
 
 export default async function MediaArchivePage({

@@ -17,6 +17,7 @@ import {
 } from "@/lib/content/about";
 import { isLocale, type Locale } from "@/lib/i18n/config";
 import { cn } from "@/lib/utils";
+import { pageMetadata } from "@/lib/seo";
 
 /**
  * The narrated version of this page, one recording per language. Null until
@@ -37,7 +38,7 @@ export async function generateMetadata({
     if (!isLocale(lang)) return {};
 
     const { meta } = getAboutContent(lang);
-    return { title: meta.title, description: meta.description };
+    return pageMetadata({ lang, path: (locale) => `/${locale}/about`, title: meta.title, description: meta.description });
 }
 
 /**

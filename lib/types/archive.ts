@@ -96,6 +96,20 @@ export function archiveSectionPath(section: ArchiveSection): "news" | "research"
   return section === "news_archive" ? "research" : "news";
 }
 
+/**
+ * The languages a post can be read in. English falls back to Bengali, so an
+ * untitled or untranslated post is Bengali only: search engines are sent to
+ * the Bengali address instead of indexing Bengali text as English.
+ */
+export function archiveLanguages(entry: {
+  heading_en: string | null;
+  body: string | null;
+  body_en: string | null;
+}): readonly Locale[] {
+  const blank = (value: string | null) => !value?.replace(/<[^>]*>/g, "").trim();
+  return blank(entry.heading_en) || (!blank(entry.body) && blank(entry.body_en)) ? ["bn"] : ["bn", "en"];
+}
+
 export function archiveEntryHref(
   locale: Locale,
   item: { section: ArchiveSection; slug: string }

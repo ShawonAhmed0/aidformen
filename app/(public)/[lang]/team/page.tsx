@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getTeamMembers } from "@/lib/content/queries";
 import { getDictionary } from "@/lib/i18n/dictionary";
 import { isLocale, pick } from "@/lib/i18n/config";
+import { pageMetadata } from "@/lib/seo";
 import { PageHero } from "@/components/PageHero";
 import { Section } from "@/components/ui/section";
 import { TeamGrid } from "@/components/TeamGrid";
@@ -16,7 +17,7 @@ export async function generateMetadata({
   const { lang } = await params;
   if (!isLocale(lang)) return {};
   const t = await getDictionary(lang);
-  return { title: t.nav.team, description: t.team.description };
+  return pageMetadata({ lang, path: (locale) => `/${locale}/team`, title: t.nav.team, description: t.team.description });
 }
 
 /**

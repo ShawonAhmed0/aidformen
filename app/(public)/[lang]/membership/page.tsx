@@ -13,6 +13,7 @@ import { isLocale } from "@/lib/i18n/config";
 import { membershipCopy } from "@/lib/i18n/membership";
 import { membershipCompare } from "@/lib/i18n/membership-compare";
 import { planPrices } from "@/lib/members/plan-price";
+import { pageMetadata } from "@/lib/seo";
 import { SITE_ORIGIN } from "@/lib/site";
 import { memberPlans } from "@/lib/types/members";
 import { cn } from "@/lib/utils";
@@ -21,7 +22,7 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
   const { lang } = await params;
   if (!isLocale(lang)) return {};
   const t = membershipCompare[lang];
-  return { title: t.title, description: t.intro };
+  return pageMetadata({ lang, path: (locale) => `/${locale}/membership`, title: t.title, description: t.intro });
 }
 
 /**

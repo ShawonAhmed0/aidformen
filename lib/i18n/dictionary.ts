@@ -14,6 +14,8 @@ import type { Locale } from "./config";
 const bn = {
   meta: {
     siteName: "এইড ফর মেন ফাউন্ডেশন",
+    /** After the name in the homepage's search title. */
+    homeTitle: "বাংলাদেশে পুরুষ অধিকার ও আইনি সহায়তা",
     description:
       "পুরুষ অধিকার ও বৈষম্যহীন সমাজ গঠনে একটি অরাজনৈতিক ও অলাভজনক প্রতিষ্ঠান। আইনি সহায়তা, সচেতনতা ও কমিউনিটি সহায়তা।",
   },
@@ -311,6 +313,7 @@ const bn = {
 const en = {
   meta: {
     siteName: "Aid For Men Foundation",
+    homeTitle: "Men's rights and legal aid in Bangladesh",
     description:
       "A non-political, non-profit organisation working for men's rights and an equitable society — legal aid, awareness and community support.",
   },

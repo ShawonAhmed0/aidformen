@@ -42,6 +42,7 @@ import { isLocale } from "@/lib/i18n/config";
 import { membershipCopy } from "@/lib/i18n/membership";
 import { membershipCompare } from "@/lib/i18n/membership-compare";
 import { planPrices } from "@/lib/members/plan-price";
+import { pageMetadata } from "@/lib/seo";
 import { SITE_ORIGIN } from "@/lib/site";
 import { memberPlans, type MemberPlan } from "@/lib/types/members";
 import { cn } from "@/lib/utils";
@@ -61,10 +62,12 @@ export async function generateMetadata({
   const { lang, plan } = await params;
   if (!isLocale(lang) || !isPlan(plan)) return {};
   const own = membershipCompare[lang].plans[plan];
-  return {
+  return pageMetadata({
+    lang,
+    path: (locale) => `/${locale}/membership/${plan}`,
     title: `${membershipCopy[lang].plans[plan].name}: ${own.title}`,
     description: own.forWhom,
-  };
+  });
 }
 
 /** One per item of the foundation's details, in their order (membership-compare.ts). */

@@ -71,6 +71,27 @@ proxy.ts                locale detection/redirect + admin auth gate
   default rather than to Bengali (otherwise `/en` would show the Bengali name
   forever).
 - Internal links built from stored paths must carry the prefix: `/${locale}/contact`.
+- **Search (SEO)**: every indexable public page builds its metadata with
+  `pageMetadata()` (`lib/seo.ts`): its own canonical, the other language
+  plus `x-default` (Bengali) as alternates, and complete Open Graph and
+  Twitter cards. The `[lang]` layout deliberately sets **no** canonical: an
+  inherited one once told Google that about, team, contact and membership
+  were copies of the homepage. Next replaces, not merges, a page's
+  `openGraph`, hence one helper that always sends all of it.
+- A post with no English (`archiveLanguages`) names only `/bn`: its `/en`
+  address points canonical at the Bengali one and the sitemap leaves it out.
+- Structured data: the layout emits the foundation as `NGO` plus `WebSite`
+  (from site settings only); post pages add `NewsArticle` / `Article` and a
+  `BreadcrumbList`, dated by `event_date`, the date the post shows. Always
+  through `jsonLd()`, which escapes `<`. No Offer/FAQ/rating markup: the
+  membership copy promises things the site doesn't do yet.
+- Default share cards `public/og/aidformen-{bn,en}.png` (1200×630) were drawn
+  in headless Chrome from the site's fonts; a server image renderer can't
+  shape Bengali. `public/logo.png` is the logo without the space in its name.
+- `app/sitemap.ts` lists the public pages and every published post, rebuilt
+  hourly; a new public page goes in its `pages` list. `app/robots.ts` keeps
+  crawlers out of admin, API and account pages. The domain is verified in
+  Google Search Console by a DNS TXT record in Vercel DNS: don't remove it.
 
 ## Data layer
 
