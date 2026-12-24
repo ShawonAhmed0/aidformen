@@ -289,8 +289,8 @@ their tags and attributes. It shares `ANTHROPIC_API_KEY` with the chatbot.
 ## Membership (migration 0024)
 
 Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
-(donor; an admin decides). Public pages `/[lang]/membership`, `/[lang]/join`,
-`/[lang]/account`; admin `/admin/members` (list, CSV/xlsx export),
+(donor; an admin decides). Public pages `/[lang]/membership/<plan>`,
+`/[lang]/join`, `/[lang]/account`; admin `/admin/members` (list, CSV/xlsx export),
 `/admin/members/payments` (check Bangla QR payments), `/admin/members/settings`
 (fees, QR image, pay-to details).
 
@@ -328,25 +328,58 @@ Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
   volunteer or donor), `media_lead` (journalist wanting more than general
   membership), `researcher` (by profession). "New" is a rolling 30 days
   (`isNewMember`, `newSince`), not a calendar month.
-- `/admin/members`: summary cards, a district table and a status bar that
-  each honour every filter but their own; filters `segment` (new + tags),
-  `profession`, `role`, `standing=paid`, `district=none`. The filter form is
-  keyed on the query, or its uncontrolled selects keep stale values after a
-  click in the table.
-- Its stat cards draw `Sparkline`s (`components/admin/Sparkline.tsx`, plain
-  SVG) from `member_growth()`, not from the member list, which the API caps
-  at 1000 rows. "Quick finds" chips and the status pills above the table
-  only set the existing `role` / `segment` / `standing` filters. The table
-  shows from `lg`, with district and roles columns from `xl`; below `lg` the
-  older list stays. A row with a pending payment links to
-  `/admin/members/payments#payment-<id>`.
-- The pending tab of `/admin/members/payments` is `PaymentReview`: the
-  applicant, a thumbnail of their proof of identity (signed in one batch by
-  `getPaymentQueue`, pending only), the payment, and `MemberCardPreview`,
-  the card front drawn by the same `drawIdCard` as the member's own card,
-  with the member ID masked until approval. Approve / reject are still
-  `PaymentReviewActions`; there is no one-click approve from the list,
-  since approval hands out the next member number.
+- `/admin/members` (the client's reference: a "membership admin portal")
+  reads top to bottom: four figures, the applicant queue, the district table
+  and status bar, then the member directory. The page only reads
+  (`getAllMembers`, `getMemberGrowth`, `getPaymentQueue("pending")`);
+  `MembersDashboard` (`components/admin/members/`) draws it, so it can be
+  shown with made-up rows when checking without an admin login. If the
+  queue can't be read it says so and links to the payments page; it never
+  shows an empty queue for a failed read.
+- The district table and status bar each honour every filter but their own;
+  filters `segment` (new + tags), `profession`, `role`, `standing=paid`,
+  `district=none`. The filter form is keyed on the query, or its uncontrolled
+  selects keep stale values after a click in the table. "Quick finds" chips
+  and the status pills only set those filters. The directory shows 25 a page
+  (`?page=`, kept out of `MemberFilters` so every filter link starts at page
+  1); filter and page links end in `#directory`, or each click would land
+  back at the top of a long page.
+- The four figures (`MemberStatCards`) count up and draw `Sparkline`s
+  (`components/admin/Sparkline.tsx`, plain SVG moved by `motion`) from
+  `member_growth()`, not from the member list, which the API caps at 1000
+  rows. They say only what is counted: dues are accepted payments, with no
+  target; pending means payments, so general and lifetime only. A change is
+  shown only when there is a base to compare with.
+- Layout inside the admin follows **container queries** (`@container`,
+  `@4xl:` …), not the viewport: the sidebar takes a share of the width, so
+  viewport breakpoints put four cards in a row too early.
+- **Applicant queue** (`ApplicantQueue`, on `/admin/members` and as the
+  pending tab of `/admin/members/payments`): every pending payment, oldest
+  first, eight a page, as a table from `@4xl` and cards below. Its rows come
+  from `buildQueueItems` (`lib/members/queue-items.ts`), built on the server
+  with every label already in the admin's language and the card data made
+  once per payment: `MemberCardPreview` redraws whenever its data object
+  changes identity.
+- **Approval** happens in `ApprovalDialog`, never from the list: the row's
+  Approve / Return buttons only open it, since approval hands out the next
+  member number. It shows the applicant, their proof of identity and receipt
+  (signed in one batch by `getPaymentQueue`, pending only), the payment, the
+  card they will get (same `drawIdCard`, member ID masked) and what approving
+  does. The decision sits in a footer that stays in view. After one, the next
+  application opens with the result said at the top; a toast would sit under
+  the dialog's top layer, so it is used only once the dialog has closed.
+  A decision within 700 ms of an application appearing is ignored
+  (`SETTLE_MS`): the next one opens under the pointer, and a double-click
+  would approve it unseen.
+- Things the reference showed that we don't claim: "verified" (we say whether
+  a proof was given; a person checks it), SMS or email on approval (nothing
+  is sent: the dialog offers Call / WhatsApp / Email), an admin note (the
+  only note is the return reason, which the member sees).
+- Opening one application: `#payment-<id>` in the address when the page
+  loads (read once, then taken off the address a tick later, after the
+  router has patched `history`), or `ReviewPaymentButton` from a member row
+  on the same page, which asks the queue through a window event. A Next
+  `<Link>` to a hash fires no `hashchange`.
 - The admin header shows the 30-day count to admins only (one `head` count
   in the layout; RLS gives editors 0).
 - Not built yet: follow-up status and notes, priority score, coordinator
@@ -367,10 +400,12 @@ Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
   can still save their profile without; what has been given can be changed but
   not removed (`saveMemberProfile`). `/account?pay=<plan>` marks these fields
   required on the profile form of someone who still needs them.
-- **Every "Membership" link opens `/join`** (nav, footer, homepage button via
-  the retired `/register` in `localizeHref`, login page), not `/membership`.
-  So `JoinForm` shows a bar to `/account` when the
-  visitor is already signed in (read in the browser; the page stays static).
+- **"Membership" in the nav and footer opens `/membership/free`** (the
+  client's choice, Dec 2026: explain first, then the form). The homepage
+  button (stored as the retired `/register`, mapped in `localizeHref`; its
+  label is "Join as a volunteer") and the login page's "Become a member"
+  still open `/join`. `JoinForm` shows a bar to `/account` when the visitor
+  is already signed in (read in the browser; the page stays static).
 - A **proof of identity** is an NID, passport or birth certificate
   (`id_document_type` + `id_document_path`). NID is preselected; the other two
   are for people without one.
@@ -418,24 +453,28 @@ Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
 - In Bengali the member card is "পরিচয়পত্র", so the document is
   "পরিচয়ের প্রমাণ" — keep them apart.
 
-### What each membership includes (`/membership`)
+### What each membership includes (`/membership/<plan>`)
 
-- Opened by the button above the join form. Three panels, each under a
-  **sample card** (`SampleCard`), whose rows line up through
-  `grid-rows-subgrid` from `lg` (narrower, the cards were too small to read).
-  Each panel ends in "See details", not a join button (the client's choice),
-  which opens that plan's own page.
-- **`/[lang]/membership/<plan>`** explains one plan: the card, the
-  foundation's five details as icon tiles, three "how to join" steps (our
-  text, `steps` in `membership-compare.ts`: keep them to what the site
-  does), the join button, the other two plans. `PlanStage` animates moving
-  between plans: it remembers the last plan shown in module state, so the
-  card and text come in from the side the visitor moved to and the switch's
-  white highlight glides across. Icons follow the details by position
-  (`benefitIcons`), so reordering the text means reordering them.
-- Both pages and `/join` have "Log in" at the top (`AccountLink`, "My
-  account" once signed in, read in the browser so the pages stay static).
-  Prices on both come from `planPrices` (`lib/members/plan-price.ts`).
+- **`/[lang]/membership/<plan>`** explains one plan, and the three link to
+  each other. The page that compared all three, `/[lang]/membership`, was
+  removed at the client's request: it 308s to `/membership/free`
+  (`redirects()` in `next.config.ts`), and is out of the sitemap and the
+  chatbot's page list.
+- Top to bottom: "Already registered? Log in" (`AccountLink` with `hint` and
+  `solid`; "My account" once signed in, read in the browser so the page stays
+  static), the plan switch, the **sample card** (`SampleCard`) and price,
+  then two sheets of running text: "What you get" (the foundation's five
+  details, each a title and a paragraph with a small icon) and "How to join"
+  (three steps, our text, `steps` in `membership-compare.ts`: keep them to
+  what the site does), the join button, the other two plans. The client
+  asked for paragraphs here in place of tiles; the wording is unchanged.
+- `PlanStage` animates moving between plans: it remembers the last plan shown
+  in module state, so the card and text come in from the side the visitor
+  moved to and the switch's white highlight glides across. Icons follow the
+  details by position (`benefitIcons`), so reordering the text means
+  reordering them. Prices come from `planPrices`
+  (`lib/members/plan-price.ts`). `/join` has the same "Log in" link and a
+  "What each membership includes" link to `/membership/free`.
 - The samples are one SVG each in CR80 units (1012 × 638), with a made-up
   member: drawn portraits (`public/membership/sample-*.svg`, no real
   person), "নমুনা / SAMPLE" across the photo, member ID `AFM-2026-00000`

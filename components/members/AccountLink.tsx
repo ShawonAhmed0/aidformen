@@ -16,11 +16,17 @@ export function AccountLink({
   locale,
   login,
   account,
+  hint,
+  solid,
   className,
 }: {
   locale: string;
   login: string;
   account: string;
+  /** Said before the button while signed out ("Already registered?"). */
+  hint?: string;
+  /** White instead of outlined: where it is the only thing in its row. */
+  solid?: boolean;
   className?: string;
 }) {
   const [signedIn, setSignedIn] = useState(false);
@@ -31,13 +37,26 @@ export function AccountLink({
   }, []);
 
   const Icon = signedIn ? UserRound : LogIn;
-  return (
+  const link = (
     <Link
       href={`/${locale}/${signedIn ? "account" : "login"}`}
-      className={cn(buttonVariants({ variant: "outlineOnDark" }), "bg-brand-950/40 px-4 text-sm", className)}
+      className={cn(
+        solid
+          ? buttonVariants({ variant: "onDark" })
+          : cn(buttonVariants({ variant: "outlineOnDark" }), "bg-brand-950/40"),
+        "px-4 text-sm",
+        className
+      )}
     >
       <Icon aria-hidden="true" />
       {signedIn ? account : login}
     </Link>
+  );
+  if (!hint || signedIn) return link;
+  return (
+    <span className="flex items-center gap-3">
+      <span className="hidden text-sm text-brand-100 sm:inline">{hint}</span>
+      {link}
+    </span>
   );
 }

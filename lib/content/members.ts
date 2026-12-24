@@ -270,7 +270,7 @@ export function filterMembers(members: MemberListRow[], filters: MemberFilters) 
 
 /** What the review needs to judge an application without opening the member page. */
 const QUEUE_MEMBER_COLUMNS =
-  "id, full_name, full_name_en, phone, email, member_code, plan, expires_at, photo_url, district, blood_group, designation, designation_en, profession, profession_other, interests, id_document_type, id_document_path";
+  "id, full_name, full_name_en, phone, email, member_code, plan, expires_at, photo_url, district, blood_group, designation, designation_en, profession, profession_other, interests, id_document_type, id_document_path, remarks, created_at";
 
 export type QueueMember = Pick<
   MemberRow,
@@ -292,6 +292,8 @@ export type QueueMember = Pick<
   | "interests"
   | "id_document_type"
   | "id_document_path"
+  | "remarks"
+  | "created_at"
 >;
 
 export type PaymentWithMember = PaymentRow & {

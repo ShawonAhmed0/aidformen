@@ -54,6 +54,8 @@ export default function Navbar({ locale, t, settings }: NavbarProps) {
     // The membership form has its own slim header (MembershipPad).
     if (pathname === `/${locale}/join`) return null;
 
+    // Membership opens on what a membership is (the free plan's page); the form is one button on.
+    const membershipHref = `/${locale}/membership/free`;
     const navLinks = [
         { name: t.nav.home, href: `/${locale}` },
         { name: t.nav.about, href: `/${locale}/about` },
@@ -63,16 +65,15 @@ export default function Navbar({ locale, t, settings }: NavbarProps) {
         { name: t.nav.research, short: t.nav.researchShort, href: `/${locale}/research` },
         { name: t.nav.contact, href: `/${locale}/contact` },
         { name: t.nav.team, href: `/${locale}/team` },
-        { name: t.nav.membership, href: `/${locale}/join` },
+        { name: t.nav.membership, href: membershipHref },
     ];
 
     // A section stays highlighted on its own detail pages; home only on itself.
-    // The membership link opens the form; its explaining pages count as the same place.
+    // The membership link names one plan's page; the other two count as the same place.
     const isCurrent = (href: string) =>
         pathname === href ||
         (href !== `/${locale}` && pathname.startsWith(`${href}/`)) ||
-        (href === `/${locale}/join` &&
-            (pathname === `/${locale}/membership` || pathname.startsWith(`/${locale}/membership/`)));
+        (href === membershipHref && pathname.startsWith(`/${locale}/membership/`));
 
     const orgName = pickBrand(
         locale,

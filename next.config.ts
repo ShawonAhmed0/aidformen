@@ -46,6 +46,18 @@ const authSecurityHeaders = [
 ] as const;
 
 const nextConfig: NextConfig = {
+  // The page comparing the three memberships was removed; each plan has its
+  // own page and "Membership" opens the free one. Old links and search
+  // results follow this instead of landing on a 404.
+  async redirects() {
+    return [
+      {
+        source: "/:lang(bn|en)/membership",
+        destination: "/:lang/membership/free",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {

@@ -1,7 +1,7 @@
 import type { MemberPlan } from "@/lib/types/members";
 
 /**
- * What each membership includes: the text of /membership. The Bengali is the
+ * What each membership includes: the text of /membership/<plan>. The Bengali is the
  * foundation's own wording, kept as written; the English is our translation.
  * Apart from membership.ts, which the join form ships to the browser.
  *
@@ -28,8 +28,6 @@ export type SampleCopy = {
 };
 
 type Compare = {
-  title: string;
-  intro: string;
   sampleNote: string;
   sample: SampleCopy;
   /** At a glance: one short answer per plan. */
@@ -44,13 +42,12 @@ type Compare = {
       details: { title: string; body: string }[];
     }
   >;
-  /** Each panel's button, to that membership's own page (/membership/<plan>). */
+  /** The link from one plan's page to another's. */
   seeDetails: string;
   login: string;
   myAccount: string;
   /** /membership/<plan>. */
   detail: {
-    back: string;
     switchLabel: string;
     glance: string;
     gets: string;
@@ -65,8 +62,6 @@ type Compare = {
 };
 
 const bn: Compare = {
-  title: "কোন সদস্যপদে কী পাবেন",
-  intro: "তিন ধরনের সদস্যপদের ফি, পরিচয়পত্র ও অধিকার পাশাপাশি দেখে নিন।",
   sampleNote: "কার্ডগুলো নমুনা: নাম, ছবি ও তথ্য কাল্পনিক।",
   sample: {
     mark: "নমুনা",
@@ -142,7 +137,6 @@ const bn: Compare = {
   login: "লগইন",
   myAccount: "আমার অ্যাকাউন্ট",
   detail: {
-    back: "সব সদস্যপদ",
     switchLabel: "সদস্যপদের ধরন",
     glance: "এক নজরে",
     gets: "আপনি যা পাবেন",
@@ -260,8 +254,6 @@ const bn: Compare = {
 };
 
 const en: Compare = {
-  title: "What each membership includes",
-  intro: "The fees, ID card and rights of the three memberships, side by side.",
   sampleNote: "These are sample cards: the names, photos and details are made up.",
   sample: {
     mark: "SAMPLE",
@@ -332,7 +324,6 @@ const en: Compare = {
   login: "Log in",
   myAccount: "My account",
   detail: {
-    back: "All memberships",
     switchLabel: "Membership type",
     glance: "At a glance",
     gets: "What you get",

@@ -16,7 +16,7 @@ import { BandGlow } from "./BandGlow";
  * The membership form as the top sheet of a pad, lying over a navy band.
  * The site's nav bar hides itself on this page, so the small logo is the way
  * home and the language switch sits beside the title, with a way to what each
- * membership includes (/membership).
+ * membership includes (/membership/free).
  */
 export function MembershipPad({
   locale,
@@ -54,7 +54,7 @@ export function MembershipPad({
           {/* A row of its own under the title: beside it, with the login too, it squeezed the English title onto three lines. */}
           <div className="order-last flex basis-full gap-2 sm:pl-23">
             <Link
-              href={`/${locale}/membership`}
+              href={`/${locale}/membership/free`}
               className={cn(buttonVariants({ variant: "outlineOnDark" }), "min-w-0 flex-1 bg-brand-950 px-4 text-sm sm:flex-none")}
             >
               {t.joinLayout.compare}

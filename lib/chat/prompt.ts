@@ -31,7 +31,7 @@ function articleBlock(links: ChatArticleLink[], locale: Locale) {
 /** Site pages the chat may link besides posts; also on the renderer's allow-list. */
 export const chatSitePages = [
   { path: "/contact", bn: "যোগাযোগ", en: "Contact us" },
-  { path: "/membership", bn: "সদস্যপদ", en: "Membership" },
+  { path: "/membership/free", bn: "সদস্যপদ", en: "Membership" },
   { path: "/news", bn: "মিডিয়া সেন্টার", en: "Media Center" },
   { path: "/research", bn: "গবেষণা ও কেস স্টাডি", en: "Research & case studies" },
 ] as const;

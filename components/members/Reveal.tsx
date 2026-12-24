@@ -29,20 +29,3 @@ export function Reveal({
     </MotionConfig>
   );
 }
-
-/** The line joining the steps, drawn from the first to the last as it comes into view. */
-export function DrawnLine({ className }: { className?: string }) {
-  return (
-    <MotionConfig reducedMotion="user">
-      <motion.div
-        aria-hidden="true"
-        className={className}
-        style={{ transformOrigin: "left center" }}
-        initial={{ scaleX: 0 }}
-        whileInView={{ scaleX: 1 }}
-        viewport={{ once: true, margin: "0px 0px -80px 0px" }}
-        transition={{ duration: 1, delay: 0.2, ease: [0.2, 0, 0, 1] }}
-      />
-    </MotionConfig>
-  );
-}

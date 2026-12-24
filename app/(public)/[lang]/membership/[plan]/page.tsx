@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  ArrowLeft,
   ArrowRight,
   Award,
   BadgeCheck,
@@ -33,7 +32,7 @@ import {
 import { AccountLink } from "@/components/members/AccountLink";
 import { BandGlow } from "@/components/members/BandGlow";
 import { PlanStage } from "@/components/members/PlanStage";
-import { DrawnLine, Reveal } from "@/components/members/Reveal";
+import { Reveal } from "@/components/members/Reveal";
 import { SampleCard } from "@/components/members/SampleCard";
 import { buttonVariants } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
@@ -105,9 +104,17 @@ const tone: Record<MemberPlan, { chip: string; step: string; line: string }> = {
   },
 };
 
+/** A sheet of running text: its heading in a side column from lg, the paragraphs beside it. */
+const sheet = "overflow-hidden rounded-3xl bg-surface shadow-sm ring-1 ring-ink-200";
+const sheetGrid = "grid lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]";
+const sheetSide =
+  "border-b border-ink-200 bg-brand-50/50 p-6 sm:p-10 lg:border-e lg:border-b-0";
+const prose = "mt-3 max-w-[68ch] text-lg leading-relaxed text-ink-800 sm:ps-12";
+
 /**
  * One membership explained: its card, what it gives, how joining goes and what
- * it costs, opened from "See details" on /membership. Static like that page.
+ * it costs. The free plan's page is what "Membership" opens (nav, footer);
+ * /membership itself redirects here. Static.
  */
 export default async function MembershipPlanPage({
   params,
@@ -134,15 +141,14 @@ export default async function MembershipPlanPage({
       <section className="relative isolate overflow-hidden bg-brand-950 pb-24 sm:pb-28">
         <BandGlow className="-z-10" />
         <Container className="max-w-6xl px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between gap-3 pt-4 sm:pt-6">
-            <Link
-              href={`/${lang}/membership`}
-              className="-ml-1 inline-flex min-h-11 items-center gap-1.5 px-1 text-sm font-medium text-brand-100 transition-ui hover:text-white"
-            >
-              <ArrowLeft className="size-4" aria-hidden="true" />
-              {t.detail.back}
-            </Link>
-            <AccountLink locale={lang} login={t.login} account={t.myAccount} />
+          <div className="flex items-center justify-end pt-4 sm:pt-6">
+            <AccountLink
+              locale={lang}
+              login={t.login}
+              account={t.myAccount}
+              hint={page.haveAccount}
+              solid
+            />
           </div>
 
           <PlanStage
@@ -244,114 +250,102 @@ export default async function MembershipPlanPage({
         </Reveal>
 
         <section aria-labelledby="gets" className="mt-16 sm:mt-20">
-          <h2 id="gets" className="text-3xl text-brand-900">
-            {t.detail.gets}
-          </h2>
-          <ul className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-6">
-            {own.details.map((item, i) => {
-              const Icon = benefitIcons[plan][i] ?? Sparkles;
-              const left = i === limitItem[plan];
-              const last = i === own.details.length - 1;
-              return (
-                <li
-                  key={item.title}
-                  className={cn(
-                    i < 3 ? "lg:col-span-2" : "lg:col-span-3",
-                    last &&
-                      own.details.length % 2 === 1 &&
-                      "md:col-span-2 lg:col-span-3",
-                  )}
-                >
-                  <Reveal
-                    delay={(i % 3) * 0.07}
-                    className={cn(
-                      "h-full rounded-2xl p-6",
-                      left
-                        ? "border border-dashed border-ink-300"
-                        : "bg-surface shadow-sm ring-1 ring-ink-200",
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "grid size-12 place-items-center rounded-xl",
-                        left ? "bg-ink-100 text-ink-600" : look.chip,
-                      )}
-                    >
-                      <Icon className="size-6" aria-hidden="true" />
-                    </span>
-                    <h3
-                      className={cn(
-                        "mt-4 text-lg font-semibold",
-                        left ? "text-ink-700" : "text-ink-900",
-                      )}
-                    >
-                      {item.title}
-                    </h3>
-                    <p className="mt-2 text-ink-700">{item.body}</p>
-                  </Reveal>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-
-        <section aria-labelledby="how" className="mt-16 sm:mt-20">
-          <h2 id="how" className="text-3xl text-brand-900">
-            {t.detail.how}
-          </h2>
-          <div className="relative mt-8">
-            {/* Joins the three circles from md; below it each step draws its own line down to the next. */}
-            <DrawnLine
-              className={cn(
-                "absolute top-7 right-[16.67%] left-[16.67%] hidden h-0.5 md:block",
-                look.line,
-              )}
-            />
-            <ol className="relative grid gap-8 md:grid-cols-3 md:gap-6">
-              {t.steps[plan].map((step, i, all) => {
-                const Icon = stepIcons[plan][i] ?? Sparkles;
-                return (
-                  <li key={step.title} className="relative">
-                    {i < all.length - 1 && (
-                      <span
-                        aria-hidden="true"
+          <Reveal className={sheet}>
+            <div className={sheetGrid}>
+              <header className={sheetSide}>
+                <p className="text-sm font-semibold text-brand-700">
+                  {plans[plan].name}
+                </p>
+                <h2 id="gets" className="mt-2 text-3xl text-brand-900">
+                  {t.detail.gets}
+                </h2>
+                <p className="mt-4 text-ink-700">
+                  {price.main}
+                  <span className="block text-sm text-ink-600">
+                    {price.note}
+                  </span>
+                </p>
+              </header>
+              <div className="divide-y divide-ink-200 px-6 sm:px-10">
+                {own.details.map((item, i) => {
+                  const Icon = benefitIcons[plan][i] ?? Sparkles;
+                  const left = i === limitItem[plan];
+                  return (
+                    <div key={item.title} className="py-7 sm:py-9">
+                      <h3
                         className={cn(
-                          "absolute top-14 -bottom-8 left-7 w-0.5 md:hidden",
-                          look.line,
+                          "flex items-center gap-3 font-display text-xl",
+                          left ? "text-ink-700" : "text-brand-900",
                         )}
-                      />
-                    )}
-                    <Reveal
-                      delay={0.15 + i * 0.15}
-                      className="flex gap-5 md:flex-col md:items-center md:gap-4 md:text-center"
-                    >
-                      <span className="relative shrink-0">
+                      >
                         <span
                           className={cn(
-                            "grid size-14 place-items-center rounded-full ring-8 ring-surface-sunken",
-                            look.step,
+                            "grid size-9 shrink-0 place-items-center rounded-lg",
+                            left ? "bg-ink-100 text-ink-600" : look.chip,
                           )}
                         >
-                          <Icon className="size-6" aria-hidden="true" />
+                          <Icon className="size-4.5" aria-hidden="true" />
                         </span>
-                        <span className="absolute -top-1 -right-1 grid size-6 place-items-center rounded-full bg-surface text-xs font-bold text-brand-900 shadow ring-1 ring-ink-200">
-                          {digit(i + 1)}
-                        </span>
+                        {item.title}
+                      </h3>
+                      <p className={prose}>{item.body}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </Reveal>
+        </section>
+
+        <section aria-labelledby="how" className="mt-8 sm:mt-10">
+          <Reveal className={sheet}>
+            <div className={sheetGrid}>
+              <header className={sheetSide}>
+                <h2 id="how" className="text-3xl text-brand-900">
+                  {t.detail.how}
+                </h2>
+              </header>
+              <ol className="px-6 py-7 sm:px-10 sm:py-9">
+                {t.steps[plan].map((step, i, all) => {
+                  const Icon = stepIcons[plan][i] ?? Sparkles;
+                  return (
+                    <li
+                      key={step.title}
+                      className="relative flex gap-4 pb-8 last:pb-0 sm:gap-5"
+                    >
+                      {/* The line down to the next step. */}
+                      {i < all.length - 1 && (
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "absolute top-11 bottom-0 left-[1.0625rem] w-0.5",
+                            look.line,
+                          )}
+                        />
+                      )}
+                      <span
+                        className={cn(
+                          "relative grid size-9 shrink-0 place-items-center rounded-full",
+                          look.step,
+                        )}
+                      >
+                        <Icon className="size-4.5" aria-hidden="true" />
                       </span>
-                      <div className="min-w-0 pt-1 md:pt-0">
-                        <h3 className="text-lg font-semibold text-ink-900">
+                      <div className="min-w-0">
+                        <h3 className="font-display text-xl text-brand-900">
+                          <span className="tabular-nums">{digit(i + 1)}.</span>{" "}
                           {step.title}
                         </h3>
-                        <p className="mt-1 text-ink-700 md:mx-auto md:max-w-xs">
+                        <p className="mt-2 max-w-[68ch] text-lg leading-relaxed text-ink-800">
                           {step.body}
                         </p>
                       </div>
-                    </Reveal>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          </Reveal>
         </section>
 
         <section className="relative isolate mt-16 overflow-hidden rounded-3xl bg-brand-950 px-6 py-10 text-center sm:mt-20 sm:px-10 sm:py-14">

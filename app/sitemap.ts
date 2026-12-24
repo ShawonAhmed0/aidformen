@@ -26,7 +26,6 @@ const pages = [
   "/media-archive",
   "/team",
   "/contact",
-  "/membership",
   ...memberPlans.map((plan) => `/membership/${plan}`),
 ];
 
