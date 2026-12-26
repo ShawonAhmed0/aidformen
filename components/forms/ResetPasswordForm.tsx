@@ -25,7 +25,7 @@ import { Input } from "@/components/ui/input";
 import { validateNewPassword } from "@/lib/auth/recovery.mjs";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionary";
-import { createClient } from "@/lib/supabase/client";
+import { createMemberClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
 type View = "ready" | "updating" | "success" | "invalid";
@@ -39,7 +39,7 @@ export function ResetPasswordForm({
   locale: Locale;
   t: Dictionary;
 }) {
-  const supabase = createClient();
+  const supabase = createMemberClient();
   const stateHeadingRef = useRef<HTMLHeadingElement>(null);
   const [view, setView] = useState<View>(canReset ? "ready" : "invalid");
   const [password, setPassword] = useState("");

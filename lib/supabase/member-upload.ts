@@ -1,4 +1,4 @@
-import { createClient } from "./client";
+import { createMemberClient } from "./client";
 import { prepareImageForUpload } from "@/lib/images/prepare-upload";
 import { MEMBER_DOCUMENT_BUCKET, MEMBER_PAYMENT_BUCKET, MEMBER_PHOTO_BUCKET } from "@/lib/types/members";
 
@@ -38,7 +38,7 @@ async function upload(bucket: string, original: File, maxEdge: number, allowPdf:
   }
   if (original.size > MAX_PICKED_BYTES) return { ok: false, error: errors.big[lang] };
 
-  const supabase = createClient();
+  const supabase = createMemberClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

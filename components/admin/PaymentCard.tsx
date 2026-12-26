@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { ExternalLink, FileText } from "lucide-react";
+import { ExternalLink, FileText, IdCard } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import type { AdminLocale } from "@/lib/i18n/admin";
 import { formatTaka } from "@/lib/i18n/membership";
-import { paymentMethodLabels, planLabels, type PaymentRow } from "@/lib/types/members";
+import { hasIdCard, paymentMethodLabels, planLabels, type MemberRow, type PaymentRow } from "@/lib/types/members";
 import { PaymentReviewActions } from "./PaymentReviewActions";
 
 const copy = {
@@ -20,6 +20,7 @@ const copy = {
     submitted: "জমা",
     screenshot: "স্ক্রিনশট খুলুন",
     noScreenshot: "স্ক্রিনশট নেই",
+    idCard: "পরিচয়পত্র দেখুন",
     status: { pending: "যাচাই বাকি", approved: "গৃহীত", rejected: "ফেরত" },
     reason: "কারণ",
     checkHint: "স্ক্রিনশটে টাকার পরিমাণ, প্রাপক ও TrxID মিলিয়ে দেখুন।",
@@ -37,6 +38,7 @@ const copy = {
     submitted: "Submitted",
     screenshot: "Open screenshot",
     noScreenshot: "No screenshot",
+    idCard: "View ID card",
     status: { pending: "To check", approved: "Accepted", rejected: "Returned" },
     reason: "Reason",
     checkHint: "Match the amount, recipient and TrxID in the screenshot.",
@@ -51,7 +53,7 @@ export function PaymentCard({
   locale,
 }: {
   payment: PaymentRow & { screenshotUrl: string | null };
-  member?: { id: string; full_name: string; phone: string; member_code: string | null } | null;
+  member?: Pick<MemberRow, "id" | "full_name" | "phone" | "member_code" | "plan" | "expires_at"> | null;
   locale: AdminLocale;
 }) {
   const t = copy[locale];
@@ -151,6 +153,16 @@ export function PaymentCard({
             <dd className="inline text-ink-900">{when}</dd>
           </div>
         </dl>
+
+        {payment.status === "approved" && member && hasIdCard(member) && (
+          <Link
+            href={`/admin/members/${member.id}#card`}
+            className="inline-flex h-11 items-center gap-2 rounded-lg border border-ink-200 px-3.5 text-sm font-medium text-brand-700 transition-ui hover:border-brand-300 hover:text-brand-800"
+          >
+            <IdCard className="size-4" aria-hidden="true" />
+            {t.idCard}
+          </Link>
+        )}
 
         {payment.status === "rejected" && payment.reject_reason && (
           <p className="text-sm text-danger">

@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { createClient } from "@/lib/supabase/client";
+import { createClient, createMemberClient, createSignInClient } from "@/lib/supabase/client";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionary";
 import { Container } from "@/components/ui/container";
@@ -18,7 +18,6 @@ import { Button } from "@/components/ui/button";
 import { isStaffRole } from "@/lib/auth/staff";
 
 export function LoginForm({ locale, t }: { locale: Locale; t: Dictionary }) {
-    const supabase = createClient();
     const router = useRouter();
 
     const [email, setEmail] = useState("");
@@ -35,29 +34,27 @@ export function LoginForm({ locale, t }: { locale: Locale; t: Dictionary }) {
         setFormError(null);
         setLoading(true);
 
-        const { data, error } = await supabase.auth.signInWithPassword({
-            email,
-            password,
-        });
-
-        if (error) {
+        const fail = (message: string) => {
             // Replaces alert(): the message now sits in the form, is announced
             // to screen readers, and does not block the page.
             setLoading(false);
-            setFormError(error.message);
+            setOpening(false);
+            setFormError(message);
             toast.error(t.auth.loginFailed);
-            return;
-        }
+        };
+
+        // Checked without being stored: a browser keeps a staff login and a
+        // member login side by side, and only the role says which this is.
+        const signIn = createSignInClient();
+        const { data, error } = await signIn.auth.signInWithPassword({ email, password });
+        if (error) return fail(error.message);
 
         const user = data.user;
         setOpening(true);
-        // Start fetching both destinations while the role is checked.
-        router.prefetch("/admin");
-        router.prefetch(`/${locale}/account`);
 
         // Side by side, not one after the other: each is a round trip, and
         // together they were most of the wait after the password was accepted.
-        const [, { data: profile }] = await Promise.all([
+        const [, { data: profile }, { data: member }] = await Promise.all([
             // A completed/abandoned recovery marker must never carry into a new
             // ordinary login session, even if the earlier cleanup request failed.
             fetch(`/${locale}/auth/recovery-complete`, {
@@ -65,19 +62,37 @@ export function LoginForm({ locale, t }: { locale: Locale; t: Dictionary }) {
                 cache: "no-store",
                 credentials: "same-origin",
             }).catch(() => undefined),
-            supabase.from("profiles").select("role").eq("id", user.id).single(),
+            signIn.from("profiles").select("role").eq("id", user.id).single(),
+            signIn.from("members").select("id").eq("id", user.id).maybeSingle(),
         ]);
+
+        const staff = isStaffRole(profile?.role);
+        const { error: keepError } = await (staff ? createClient() : createMemberClient()).auth.setSession(data.session);
+        if (keepError) return fail(keepError.message);
+
+        // Staff who are members too get their member login as well, unless
+        // someone else's is open here. A second sign-in, because the two
+        // logins can't share one refresh token.
+        let asMember = !staff;
+        if (staff && member) {
+            const memberClient = createMemberClient();
+            const { data: open } = await memberClient.auth.getSession();
+            asMember = open.session
+                ? open.session.user.id === user.id
+                : !(await memberClient.auth.signInWithPassword({ email, password })).error;
+        }
 
         // Back to the post a member left to log in and comment. Only a path
         // on this site's public pages, so the parameter can't redirect away.
+        // Comments need the member login, so other staff go to the admin.
         const next = new URLSearchParams(window.location.search).get("next");
-        if (next && /^\/(bn|en)\/(news|research)\/[^/\\?#]+$/.test(next)) {
+        if (asMember && next && /^\/(bn|en)\/(news|research)\/[^/\\?#]+$/.test(next)) {
             router.push(next);
             return;
         }
 
         // Staff to the admin, members to their own account page.
-        if (isStaffRole(profile?.role)) {
+        if (staff) {
             router.push("/admin");
         } else {
             router.push(`/${locale}/account`);

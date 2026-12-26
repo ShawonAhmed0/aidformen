@@ -62,9 +62,23 @@ proxy.ts                locale detection/redirect + admin auth gate
   `/dashboard` are exempt and carry no prefix.
 - Auth runs in the proxy for admin paths and `/(bn|en)/account` **only**, so
   public pages don't pay for a Supabase round trip per request. A signed-out
-  visitor to `/account` goes to `/[lang]/login`; a non-staff account on
-  `/admin` goes to `/bn/account`, an editor outside the post pages to
-  `/admin/archive` (see Staff roles).
+  visitor to `/account` goes to `/[lang]/login`, as does a non-staff login
+  on `/admin`; an editor outside the post pages goes to `/admin/archive` (see
+  Staff roles).
+- **Staff and members are two separate logins** (`lib/supabase/session.ts`),
+  so one browser can hold both. With one cookie, logging in or registering as
+  a member threw the admin out, and an admin on the membership page was taken
+  for a member. Staff keep Supabase's default cookie: `createClient()`.
+  Members have `afm-member-auth`: **`createMemberClient()`**, browser and
+  server, for anything a member does for themself (join, account, comments,
+  member uploads, password recovery). The wrong client reads as signed out,
+  not as an error. The browser one needs `isSingleton: false`, or the library
+  hands back the staff client. `LoginForm` checks the password with a client
+  that stores nothing, then fills the login the role calls for; staff who are
+  members too get both, unless another member's is open.
+- **Never `router.push()` followed by `router.refresh()` to an account page**:
+  after registering or paying, the page stayed on "Registering…" for good
+  (Next 16.2.9, seen in dev).
 - Bilingual DB columns render through `pick(locale, bn, en)` — an empty English
   column means "not translated" and falls back to Bengali.
 - The **wordmark** uses `pickBrand()` instead, which falls back to a per-locale
@@ -194,6 +208,14 @@ proxy.ts                locale detection/redirect + admin auth gate
   (`setArchivePinned`), which unpins the rest of that section. A timestamp,
   not a boolean, so moving a pinned post to the other section never clashes.
 
+- **"Read more" beside a post** (`ReadMoreRail`): a navy panel with a small
+  stage over four headlines. Pointing at or tabbing to a headline puts its
+  cover on the stage, and a blurred copy lights the panel in its colours;
+  phones and touch screens show small covers in the rows instead. Keep it
+  under ~570px tall (a laptop shows 650–780px of page) or it can't follow the
+  scroll. The light is dimmed so white text holds 4.5:1 over a pure white
+  cover: re-measure before brightening it. `data-surface="dark"` gives a navy
+  surface the lighter focus ring.
 - **Share buttons give the short link** `/[lang]/p/<first 8 hex of the id>`
   (`archiveShortPath`), a Route Handler that 307s to the full address — a
   handler, not a page, so link-preview crawlers get a real redirect. New
@@ -380,6 +402,11 @@ Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
   a proof was given; a person checks it), SMS or email on approval (nothing
   is sent: the dialog offers Call / WhatsApp / Email), an admin note (the
   only note is the return reason, which the member sees).
+- **The issued card is on the admin member page** (`/admin/members/<id>#card`):
+  both sides, with the member's own downloads, drawn from `issuedCardData`
+  (`lib/members/card-front.ts`) like `/account/card`. The result line after an
+  approval, accepted payments and the directory link to it. A lapsed member's
+  page says why there is no card.
 - Opening one application: `#payment-<id>` in the address when the page
   loads (read once, then taken off the address a tick later, after the
   router has patched `history`), or `ReviewPaymentButton` from a member row

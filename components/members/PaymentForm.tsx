@@ -95,8 +95,8 @@ export function PaymentForm({
       toast.error(result.error);
       return;
     }
+    // Without router.refresh(): called together, the page never changed.
     router.push(`/${locale}/account${result.data ? `/receipt/${result.data.id}` : ""}`);
-    router.refresh();
   };
 
   return (

@@ -8,7 +8,7 @@ import { toast } from "sonner";
 
 import { submitArchiveComment, withdrawArchiveComment } from "@/lib/actions/comments";
 import { commentsCopy } from "@/lib/i18n/comments";
-import { createClient } from "@/lib/supabase/client";
+import { createMemberClient } from "@/lib/supabase/client";
 import { memberStanding, type MemberRow } from "@/lib/types/members";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -33,7 +33,7 @@ export function CommentComposer({ entryId, locale }: { entryId: string; locale: 
   const [pending, setPending] = useState(false);
 
   const load = useCallback(async () => {
-    const supabase = createClient();
+    const supabase = createMemberClient();
     const {
       data: { session },
     } = await supabase.auth.getSession();

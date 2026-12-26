@@ -5,13 +5,16 @@ import { ArrowLeft, BellRing, ExternalLink, Lock, MessageCircle, Phone, UserRoun
 import { MemberAdminEditor } from "@/components/admin/MemberAdminEditor";
 import { ReissueCardButton } from "@/components/admin/ReissueCardButton";
 import { PaymentCard } from "@/components/admin/PaymentCard";
+import { IdCardView } from "@/components/members/IdCardView";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { getMemberDetail, needsRenewal } from "@/lib/content/members";
 import { SITE_ORIGIN } from "@/lib/site";
 import { getAdminLocale } from "@/lib/i18n/admin-server";
+import { cardViewLabels, issuedCardData } from "@/lib/members/card-front";
 import {
   districtLabel,
+  hasIdCard,
   idDocumentLabels,
   isNewMember,
   memberStanding,
@@ -56,7 +59,9 @@ const copy = {
     call: "ফোন করুন",
     whatsapp: "WhatsApp-এ মনে করান",
     cardTitle: "সদস্য পরিচয়পত্র",
-    cardHint: "সদস্য নিজের অ্যাকাউন্ট থেকে কার্ড ডাউনলোড করেন। কার্ড হারালে নতুন QR দিন, পুরোনোটি বাতিল হবে।",
+    cardHint: "সদস্য নিজের অ্যাকাউন্টে এই কার্ডই পান। চাইলে এখান থেকে ডাউনলোড বা প্রিন্ট করে দিতে পারেন।",
+    cardExpired: "মেয়াদ শেষ হওয়ায় পরিচয়পত্রটি এখন বন্ধ। নবায়ন অনুমোদন করলে আবার চালু হবে।",
+    cardLost: "কার্ড হারিয়েছে? নতুন QR দিলে পুরোনো কার্ড আর যাচাই হবে না।",
   },
   en: {
     back: "Members",
@@ -90,7 +95,9 @@ const copy = {
     call: "Call",
     whatsapp: "Remind on WhatsApp",
     cardTitle: "Membership ID card",
-    cardHint: "Members download their card from their own account. If one is lost, issue a new QR and the old card stops verifying.",
+    cardHint: "The member has this same card in their own account. You can also download or print it for them here.",
+    cardExpired: "The membership has ended, so the card is off. Approving a renewal turns it back on.",
+    cardLost: "Lost card? A new QR stops the old card from verifying.",
   },
 };
 
@@ -117,6 +124,8 @@ export default async function AdminMemberPage({ params }: { params: Promise<{ id
         `আসসালামু আলাইকুম ${member.full_name}, এইড ফর মেন ফাউন্ডেশনে আপনার সদস্যপদের মেয়াদ ${new Intl.DateTimeFormat("bn-BD", { dateStyle: "long", timeZone: "Asia/Dhaka" }).format(new Date(renewal))} ${standing === "expired" ? "শেষ হয়েছে" : "শেষ হচ্ছে"}। নবায়ন করতে: ${SITE_ORIGIN}/bn/account`
       )
     : "";
+
+  const card = hasIdCard(member) ? issuedCardData(member, locale) : null;
 
   const row = (label: string, value: React.ReactNode) => (
     <div className="grid grid-cols-[8rem_minmax(0,1fr)] gap-3 py-2 text-sm">
@@ -186,6 +195,27 @@ export default async function AdminMemberPage({ params }: { params: Promise<{ id
         </section>
       )}
 
+      {member.member_code && (
+        // #card: where an approval and the payment history link to.
+        <section id="card" className="scroll-mt-24 rounded-xl border border-ink-200 bg-surface p-5 shadow-xs">
+          <h2 className="text-base font-semibold text-ink-900">{t.cardTitle}</h2>
+          <p className="mt-1 text-sm text-ink-600">{card ? t.cardHint : t.cardExpired}</p>
+          {card && (
+            <div className="mt-5">
+              <IdCardView
+                data={card}
+                fileName={`aidformen-card-${member.member_code}`}
+                labels={cardViewLabels(card.name, locale)}
+              />
+            </div>
+          )}
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 pt-4">
+            <p className="text-sm text-ink-600">{t.cardLost}</p>
+            <ReissueCardButton memberId={member.id} />
+          </div>
+        </section>
+      )}
+
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-xl border border-ink-200 bg-surface p-5 shadow-xs">
           <h2 className="text-base font-semibold text-ink-900">{t.card}</h2>
@@ -251,16 +281,6 @@ export default async function AdminMemberPage({ params }: { params: Promise<{ id
       <section className="rounded-xl border border-ink-200 bg-surface p-5 shadow-xs">
         <MemberAdminEditor member={member} />
       </section>
-
-      {member.member_code && (
-        <section className="space-y-3 rounded-xl border border-ink-200 bg-surface p-5 shadow-xs">
-          <div>
-            <h2 className="text-base font-semibold text-ink-900">{t.cardTitle}</h2>
-            <p className="mt-1 text-sm text-ink-500">{t.cardHint}</p>
-          </div>
-          <ReissueCardButton memberId={member.id} />
-        </section>
-      )}
 
       <section className="space-y-4">
         <h2 className="text-lg text-ink-900">{t.payments}</h2>

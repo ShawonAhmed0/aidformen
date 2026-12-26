@@ -1,7 +1,7 @@
 "use server";
 
 import { contentTags } from "@/lib/content/cache";
-import { createClient } from "@/lib/supabase/server";
+import { createMemberClient } from "@/lib/supabase/server";
 import { type ActionResult, fail, ok, refreshPublicSite, requireAdmin } from "./shared";
 
 /**
@@ -39,7 +39,7 @@ export async function submitArchiveComment(form: FormData): Promise<ActionResult
   if (!UUID.test(entryId)) return fail(say(lang, "পোস্টটি পাওয়া যায়নি।", "Post not found."));
   if (body.length < 2 || body.length > 2000) return fail(memberErrors["22023"][lang === "en" ? 1 : 0]);
 
-  const supabase = await createClient();
+  const supabase = await createMemberClient();
   const { error } = await supabase.rpc("submit_archive_comment", { p_entry: entryId, p_body: body });
   if (error) {
     const known = error.code ? memberErrors[error.code] : undefined;
@@ -53,7 +53,7 @@ export async function submitArchiveComment(form: FormData): Promise<ActionResult
 /** A member takes back a comment that hasn't been approved yet (RLS allows no more). */
 export async function withdrawArchiveComment(commentId: string): Promise<ActionResult> {
   if (!UUID.test(commentId)) return ok();
-  const supabase = await createClient();
+  const supabase = await createMemberClient();
   await supabase.from("archive_comments").delete().eq("id", commentId).eq("status", "pending");
   return ok();
 }

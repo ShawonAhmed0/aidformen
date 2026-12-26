@@ -7,6 +7,7 @@ import {
   Download,
   FileCheck2,
   FileSpreadsheet,
+  IdCard,
   Mail,
   MessageCircle,
   Phone,
@@ -40,6 +41,7 @@ import { buildQueueItems } from "@/lib/members/queue-items";
 import {
   bloodGroups,
   districtLabel,
+  hasIdCard,
   memberRoles,
   memberTagLabels,
   NEW_MEMBER_DAYS,
@@ -111,6 +113,7 @@ const copy = {
     empty: "এই ছাঁকনিতে কোনো সদস্য নেই।",
     none: "এখনো কেউ নিবন্ধন করেননি।",
     noId: "নম্বর নেই",
+    idCard: "পরিচয়পত্র",
     joined: "নিবন্ধন",
     newBadge: "নতুন",
     byDistrict: "জেলা অনুযায়ী",
@@ -203,6 +206,7 @@ const copy = {
     empty: "No members match these filters.",
     none: "Nobody has registered yet.",
     noId: "No ID yet",
+    idCard: "ID card",
     joined: "Registered",
     newBadge: "New",
     byDistrict: "By district",
@@ -935,6 +939,19 @@ export function MembersDashboard({
                               </Link>
                               <p className="text-xs text-ink-500">
                                 <span className="tabular-nums">{m.member_code ?? t.noId}</span>
+                                {hasIdCard(m) && (
+                                  <>
+                                    {" · "}
+                                    <Link
+                                      href={`/admin/members/${m.id}#card`}
+                                      className="inline-flex min-h-6 items-center gap-1 font-medium text-brand-700 hover:underline"
+                                    >
+                                      <IdCard className="size-3.5" aria-hidden="true" />
+                                      {t.idCard}
+                                      <span className="sr-only"> — {m.full_name}</span>
+                                    </Link>
+                                  </>
+                                )}
                                 <span className="@5xl:hidden">
                                   {district && ` · ${district}`}
                                   {profession && ` · ${profession}`}

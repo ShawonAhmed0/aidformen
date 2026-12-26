@@ -5,7 +5,7 @@ import Link from "next/link";
 import { LogIn, UserRound } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button";
-import { createClient } from "@/lib/supabase/client";
+import { createMemberClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
 /**
@@ -31,7 +31,7 @@ export function AccountLink({
 }) {
   const [signedIn, setSignedIn] = useState(false);
   useEffect(() => {
-    void createClient()
+    void createMemberClient()
       .auth.getSession()
       .then(({ data }) => setSignedIn(Boolean(data.session)));
   }, []);

@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { Resolver } from "node:dns/promises";
 import { headers } from "next/headers";
 
-import { createClient } from "@/lib/supabase/server";
+import { createMemberClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { contentTags } from "@/lib/content/cache";
 import { emailDomain, emailDomainProblem, isCommonEmailDomain } from "@/lib/members/email-check";
@@ -57,7 +57,7 @@ const say = (lang: Lang, bn: string, en: string) => (lang === "en" ? en : bn);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function signedInUser() {
-  const supabase = await createClient();
+  const supabase = await createMemberClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

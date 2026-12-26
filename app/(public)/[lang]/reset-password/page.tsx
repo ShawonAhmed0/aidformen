@@ -9,7 +9,7 @@ import {
 } from "@/lib/auth/recovery.mjs";
 import { isLocale } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionary";
-import { createClient } from "@/lib/supabase/server";
+import { createMemberClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
@@ -58,7 +58,7 @@ export default async function ResetPasswordPage({
   let verifiedUserId: string | undefined;
 
   if (recoveryMarker && !hasInvalidLinkError) {
-    const supabase = await createClient();
+    const supabase = await createMemberClient();
     const {
       data: { user },
       error,

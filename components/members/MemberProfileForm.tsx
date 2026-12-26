@@ -8,7 +8,7 @@ import { toast } from "sonner";
 
 import { saveMemberProfile } from "@/lib/actions/members";
 import { membershipCopy } from "@/lib/i18n/membership";
-import { createClient } from "@/lib/supabase/client";
+import { createMemberClient } from "@/lib/supabase/client";
 import { checkMemberFile, uploadIdDocument, uploadMemberPhoto } from "@/lib/supabase/member-upload";
 import {
   bloodGroups,
@@ -92,7 +92,7 @@ export function MemberProfileForm({
     }
     // An upload that is replaced before saving is never on the row; drop it.
     if (docPath && docPath !== member?.id_document_path) {
-      void createClient().storage.from(MEMBER_DOCUMENT_BUCKET).remove([docPath]);
+      void createMemberClient().storage.from(MEMBER_DOCUMENT_BUCKET).remove([docPath]);
     }
     setErrors((current) => ({ ...current, doc: undefined }));
     setDocPath(result.path);
@@ -103,7 +103,7 @@ export function MemberProfileForm({
   const viewDocument = async () => {
     const tab = window.open("", "_blank");
     if (tab) tab.opener = null;
-    const { data } = await createClient().storage.from(MEMBER_DOCUMENT_BUCKET).createSignedUrl(docPath, 300);
+    const { data } = await createMemberClient().storage.from(MEMBER_DOCUMENT_BUCKET).createSignedUrl(docPath, 300);
     if (data?.signedUrl && tab) tab.location.href = data.signedUrl;
     else tab?.close();
   };

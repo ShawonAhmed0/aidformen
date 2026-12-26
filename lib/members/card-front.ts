@@ -1,5 +1,6 @@
-import { membershipCopy } from "@/lib/i18n/membership";
-import { districtLabel, type MemberRow } from "@/lib/types/members";
+import { formatCardDate, membershipCopy } from "@/lib/i18n/membership";
+import { SITE_ORIGIN } from "@/lib/site";
+import { districtLabel, memberVerifyPath, type MemberRow } from "@/lib/types/members";
 import type { CardData } from "./id-card";
 
 const dhakaYear = () => new Intl.DateTimeFormat("en", { timeZone: "Asia/Dhaka", year: "numeric" }).format(new Date());
@@ -18,7 +19,7 @@ type CardHolder = Pick<
 
 /**
  * What the front of a member's card says, with blanks where an approval fills
- * in. For showing only: the printable card, with its QR, is /account/card.
+ * in. For showing only: the printable card, with its QR, is issuedCardData.
  */
 export function cardFrontData(
   member: CardHolder,
@@ -68,5 +69,40 @@ export function cardFrontData(
       scan: t.scan,
       backNote: t.backNote,
     },
+  };
+}
+
+// Locally the QR points at this dev server, so a phone on the same network
+// can test it; deployed, at the production domain.
+const QR_ORIGIN = process.env.NODE_ENV === "production" ? SITE_ORIGIN : "";
+
+/**
+ * The issued card, QR included, for a member who has one (hasIdCard). The
+ * member's own page and the admin's both draw this, so they show one card.
+ */
+export function issuedCardData(member: MemberRow, locale: "bn" | "en"): CardData {
+  return {
+    ...cardFrontData(member, {
+      locale,
+      lifetime: member.plan === "lifetime",
+      validUntil: member.expires_at ? formatCardDate(member.expires_at, locale) : undefined,
+    }),
+    verifyUrl: `${QR_ORIGIN}${memberVerifyPath(locale, member.verify_token)}`,
+  };
+}
+
+/** The words around the drawn card (IdCardView), the same wherever it is shown. */
+export function cardViewLabels(name: string, locale: "bn" | "en") {
+  const t = membershipCopy[locale].card;
+  return {
+    frontLabel: t.frontLabel,
+    backLabel: t.backLabel,
+    downloadPdf: t.downloadPdf,
+    downloadPng: t.downloadPng,
+    print: t.print,
+    preparing: t.preparing,
+    failed: t.failed,
+    printHint: t.printHint,
+    alt: t.alt(name),
   };
 }

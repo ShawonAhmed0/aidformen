@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LogOut } from "lucide-react";
 
-import { createClient } from "@/lib/supabase/client";
+import { createMemberClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 
 export function SignOutButton({ locale, label }: { locale: "bn" | "en"; label: string }) {
@@ -18,7 +18,7 @@ export function SignOutButton({ locale, label }: { locale: "bn" | "en"; label: s
       disabled={pending}
       onClick={async () => {
         setPending(true);
-        await createClient().auth.signOut();
+        await createMemberClient().auth.signOut();
         router.push(`/${locale}`);
         router.refresh();
       }}

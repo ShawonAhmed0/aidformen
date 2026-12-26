@@ -9,6 +9,7 @@ import {
   resetPasswordPath,
 } from "@/lib/auth/recovery.mjs";
 import { isLocale } from "@/lib/i18n/config";
+import { MEMBER_SESSION } from "@/lib/supabase/session";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "private, no-cache, no-store, must-revalidate, max-age=0",
@@ -50,6 +51,8 @@ export async function GET(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      // Where ForgotPasswordForm left its half of the exchange.
+      cookieOptions: MEMBER_SESSION,
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll(cookiesToSet, headersToSet) {

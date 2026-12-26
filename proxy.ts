@@ -9,6 +9,7 @@ import {
   isStaffRole,
 } from "@/lib/auth/staff";
 import { defaultLocale, isLocale, locales } from "@/lib/i18n/config";
+import { MEMBER_SESSION } from "@/lib/supabase/session";
 
 const LOCALE_COOKIE = "NEXT_LOCALE";
 
@@ -88,6 +89,8 @@ export async function proxy(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      // Staff and members sign in separately; each path reads only its own.
+      cookieOptions: pathname.startsWith("/admin") ? undefined : MEMBER_SESSION,
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll(cookiesToSet, headersToSet) {
@@ -135,8 +138,10 @@ export async function proxy(request: NextRequest) {
       .eq("id", user.id)
       .single();
 
+    // Not staff (or no longer): a member's own login isn't read here, so
+    // there is no account to send them to.
     if (!profile || !isStaffRole(profile.role)) {
-      return NextResponse.redirect(accountUrl);
+      return NextResponse.redirect(loginUrl);
     }
 
     // An account a superadmin created still has the password they typed.

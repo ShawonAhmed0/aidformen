@@ -9,7 +9,7 @@ import { toast } from "sonner";
 
 import { checkJoinDetails, saveMemberProfile, submitMemberPayment } from "@/lib/actions/members";
 import { emailDomainProblem } from "@/lib/members/email-check";
-import { createClient } from "@/lib/supabase/client";
+import { createMemberClient } from "@/lib/supabase/client";
 import { checkMemberFile, uploadIdDocument, uploadMemberPhoto, uploadPaymentProof } from "@/lib/supabase/member-upload";
 import { isOwnStorageUrl } from "@/lib/images/own-storage";
 import { formatTaka, membershipCopy } from "@/lib/i18n/membership";
@@ -144,7 +144,7 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
   // The site's Membership link opens this form for everyone, members included.
   // Read in the browser, so the page itself stays static.
   useEffect(() => {
-    void createClient()
+    void createMemberClient()
       .auth.getSession()
       .then(({ data }) => setSignedIn(Boolean(data.session)));
   }, []);
@@ -225,7 +225,7 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
       console.warn("[join] pre-check unavailable:", problem);
     }
 
-    const supabase = createClient();
+    const supabase = createMemberClient();
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
@@ -259,10 +259,9 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
     }
 
     const payLater = `/${locale}/account${plan === "free" ? "" : `?pay=${plan}`}`;
-    const finish = (path: string) => {
-      router.push(path);
-      router.refresh();
-    };
+    // No router.refresh() after it: the two together left the page on
+    // "Registering…" for good, and the account page is never cached anyway.
+    const finish = (path: string) => router.push(path);
 
     // Only now is there a signed-in folder to upload into. If anything below
     // fails, the account page asks for what is missing (its profile form

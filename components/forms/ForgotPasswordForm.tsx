@@ -26,7 +26,7 @@ import {
 } from "@/lib/auth/recovery.mjs";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionary";
-import { createClient } from "@/lib/supabase/client";
+import { createMemberClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
 export function ForgotPasswordForm({
@@ -36,7 +36,7 @@ export function ForgotPasswordForm({
   locale: Locale;
   t: Dictionary;
 }) {
-  const supabase = createClient();
+  const supabase = createMemberClient();
   const successHeadingRef = useRef<HTMLHeadingElement>(null);
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState<string | null>(null);

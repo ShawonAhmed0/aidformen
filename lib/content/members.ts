@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createPublicClient } from "@/lib/supabase/public";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createMemberClient } from "@/lib/supabase/server";
 import {
   defaultMembershipSettings,
   isExpiringSoon,
@@ -76,7 +76,7 @@ export type MemberPrefill = {
 
 /** The signed-in visitor's own membership, or null when signed out. */
 export async function getMyMembership(): Promise<MyMembership | null> {
-  const supabase = await createClient();
+  const supabase = await createMemberClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

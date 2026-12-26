@@ -2,20 +2,16 @@ import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
-/**
- * Request-scoped Supabase client.
- *
- * Wrapped in React `cache()` so one render reuses a single client. Without it
- * every caller built its own, and each new client re-ran the auth token
- * refresh — roughly ten network round trips for one homepage render.
- */
-export const createClient = cache(async () => {
+import { MEMBER_SESSION } from "./session";
+
+async function clientFor(cookieOptions?: { name: string }) {
   const cookieStore = await cookies();
 
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      cookieOptions,
       cookies: {
         getAll() {
           return cookieStore.getAll();
@@ -39,4 +35,17 @@ export const createClient = cache(async () => {
       },
     }
   );
-});
+}
+
+/**
+ * Request-scoped Supabase client with the staff login. Whatever a member does
+ * for themself goes through createMemberClient instead.
+ *
+ * Wrapped in React `cache()` so one render reuses a single client. Without it
+ * every caller built its own, and each new client re-ran the auth token
+ * refresh — roughly ten network round trips for one homepage render.
+ */
+export const createClient = cache(() => clientFor());
+
+/** The same, with the member login (lib/supabase/session.ts). */
+export const createMemberClient = cache(() => clientFor(MEMBER_SESSION));

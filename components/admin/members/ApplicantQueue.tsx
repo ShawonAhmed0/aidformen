@@ -150,7 +150,7 @@ export function ApplicantQueue({
     id: string;
     intent: "approve" | "reject";
   } | null>(null);
-  const [flash, setFlash] = useState<string | null>(null);
+  const [flash, setFlash] = useState<ApprovalOutcome | null>(null);
   // Decided here but not yet gone from the server's list: hidden at once.
   const [handled, setHandled] = useState<ReadonlySet<string>>(new Set());
 
@@ -230,12 +230,17 @@ export function ApplicantQueue({
     const next = rows[openIndex + 1] ?? rows[openIndex - 1] ?? null;
     setHandled((before) => new Set(before).add(outcome.id));
     if (next) {
-      setFlash(outcome.message);
+      setFlash(outcome);
       setOpen({ id: next.id, intent: "approve" });
     } else {
       close();
       // Only once the dialog is shut: a toast would sit under its backdrop.
-      toast.success(outcome.message);
+      const { card } = outcome;
+      toast.success(outcome.message, card ? {
+        // Long enough to reach the button: the row it came from is gone.
+        duration: 12_000,
+        action: { label: card.label, onClick: () => router.push(card.href) },
+      } : undefined);
     }
     router.refresh();
   };
