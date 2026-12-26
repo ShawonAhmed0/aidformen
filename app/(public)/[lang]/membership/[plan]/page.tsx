@@ -6,13 +6,9 @@ import {
   Award,
   BadgeCheck,
   BellRing,
-  BookOpen,
   CircleMinus,
   ClipboardCheck,
-  ClipboardPen,
   Clock,
-  Crown,
-  HandHeart,
   IdCard,
   Landmark,
   MessageSquareText,
@@ -22,16 +18,15 @@ import {
   RefreshCw,
   Scale,
   Sparkles,
-  Users,
   Vote,
   Wallet,
-  Zap,
   type LucideIcon,
 } from "lucide-react";
 
 import { AccountLink } from "@/components/members/AccountLink";
 import { BandGlow } from "@/components/members/BandGlow";
 import { PlanStage } from "@/components/members/PlanStage";
+import { ReadMoreDialog } from "@/components/members/ReadMoreDialog";
 import { Reveal } from "@/components/members/Reveal";
 import { SampleCard } from "@/components/members/SampleCard";
 import { buttonVariants } from "@/components/ui/button";
@@ -61,10 +56,11 @@ export async function generateMetadata({
   const { lang, plan } = await params;
   if (!isLocale(lang) || !isPlan(plan)) return {};
   const own = membershipCompare[lang].plans[plan];
+  const { name } = membershipCopy[lang].plans[plan];
   return pageMetadata({
     lang,
     path: (locale) => `/${locale}/membership/${plan}`,
-    title: `${membershipCopy[lang].plans[plan].name}: ${own.title}`,
+    title: name === own.title ? name : `${name}: ${own.title}`,
     description: own.forWhom,
   });
 }
@@ -77,44 +73,27 @@ const benefitIcons: Record<MemberPlan, LucideIcon[]> = {
 };
 /** The free plan's last item is what it leaves out, so it isn't drawn as a benefit. */
 const limitItem: Partial<Record<MemberPlan, number>> = { free: 4 };
-const stepIcons: Record<MemberPlan, LucideIcon[]> = {
-  free: [ClipboardPen, Zap, BookOpen],
-  general: [ClipboardPen, QrCode, IdCard],
-  lifetime: [HandHeart, Users, Crown],
-};
 /** Follows the rows of the at-a-glance table. */
 const glanceIcons: LucideIcon[] = [Sparkles, IdCard, Vote, PenLine, Clock];
 
 /** Each plan in the colours of its card: teal, navy, gold. */
-const tone: Record<MemberPlan, { chip: string; step: string; line: string }> = {
-  free: {
-    chip: "bg-brand-50 text-brand-700",
-    step: "bg-brand-600 text-white",
-    line: "bg-brand-200",
-  },
-  general: {
-    chip: "bg-brand-100 text-brand-800",
-    step: "bg-brand-800 text-white",
-    line: "bg-brand-300",
-  },
-  lifetime: {
-    chip: "bg-gold-100 text-gold-800",
-    step: "bg-gold-400 text-brand-950",
-    line: "bg-gold-300",
-  },
+const tone: Record<MemberPlan, { chip: string; step: string }> = {
+  free: { chip: "bg-brand-50 text-brand-700", step: "bg-brand-600 text-white" },
+  general: { chip: "bg-brand-100 text-brand-800", step: "bg-brand-800 text-white" },
+  lifetime: { chip: "bg-gold-100 text-gold-800", step: "bg-gold-400 text-brand-950" },
 };
 
-/** A sheet of running text: its heading in a side column from lg, the paragraphs beside it. */
-const sheet = "overflow-hidden rounded-3xl bg-surface shadow-sm ring-1 ring-ink-200";
-const sheetGrid = "grid lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]";
-const sheetSide =
-  "border-b border-ink-200 bg-brand-50/50 p-6 sm:p-10 lg:border-e lg:border-b-0";
-const prose = "mt-3 max-w-[68ch] text-lg leading-relaxed text-ink-800 sm:ps-12";
+const joinButton = cn(
+  buttonVariants({ variant: "accent", size: "lg" }),
+  "h-auto min-h-13 px-6 py-2 text-center whitespace-normal",
+);
+const popupHeading = "font-display text-2xl leading-snug text-brand-900";
 
 /**
- * One membership explained: its card, what it gives, how joining goes and what
- * it costs. The free plan's page is what "Membership" opens (nav, footer);
- * /membership itself redirects here. Static.
+ * One membership: its card, its price and the short answers, with the full
+ * explanation behind "Read more" (the client's choice, Dec 2026: the text
+ * below made the page too long). The free plan's page is what "Membership"
+ * opens (nav, footer); /membership itself redirects here. Static.
  */
 export default async function MembershipPlanPage({
   params,
@@ -131,8 +110,9 @@ export default async function MembershipPlanPage({
   const prices = planPrices(settings, lang);
   const price = prices[plan];
   const joinHref = `/${lang}/join?plan=${plan}`;
-  // The sample cards' QR opens the join form, so a scan of one lands somewhere real.
-  const joinUrl = `${SITE_ORIGIN}/${lang}/join`;
+  // A sample card's QR opens the join form for its plan, so a scan lands somewhere real.
+  const joinUrl = (option: MemberPlan) =>
+    `${SITE_ORIGIN}/${lang}/join?plan=${option}`;
   const digit = (n: number) => n.toLocaleString(lang === "bn" ? "bn-BD" : "en");
   const look = tone[plan];
 
@@ -165,13 +145,16 @@ export default async function MembershipPlanPage({
                 plan={plan}
                 locale={lang}
                 copy={t.sample}
-                url={joinUrl}
+                url={joinUrl(plan)}
               />
             }
             copy={[
-              <p key="name" className="text-sm font-semibold text-brand-200">
-                {plans[plan].name}
-              </p>,
+              // Left out where the foundation's title is the same words.
+              plans[plan].name !== own.title && (
+                <p key="name" className="text-sm font-semibold text-brand-200">
+                  {plans[plan].name}
+                </p>
+              ),
               <h1
                 key="title"
                 className="mt-2 text-3xl leading-snug text-white sm:text-5xl sm:leading-tight"
@@ -197,15 +180,12 @@ export default async function MembershipPlanPage({
               <Link
                 key="join"
                 href={joinHref}
-                className={cn(
-                  buttonVariants({ variant: "accent", size: "lg" }),
-                  "mt-7 h-auto min-h-13 px-6 py-2 text-center whitespace-normal",
-                )}
+                className={cn(joinButton, "mt-7")}
               >
                 {own.apply}
                 <ArrowRight aria-hidden="true" />
               </Link>,
-            ]}
+            ].filter(Boolean)}
           />
         </Container>
       </section>
@@ -246,107 +226,82 @@ export default async function MembershipPlanPage({
                 );
               })}
             </dl>
-          </section>
-        </Reveal>
+            <div className="border-t border-ink-200 bg-surface px-5 py-5 text-center">
+              <ReadMoreDialog
+                label={t.detail.readMore}
+                closeLabel={t.detail.close}
+                title={plans[plan].name}
+                note={`${price.main} · ${price.note}`}
+                footer={
+                  <Link href={joinHref} className={cn(joinButton, "w-full")}>
+                    {own.apply}
+                    <ArrowRight aria-hidden="true" />
+                  </Link>
+                }
+              >
+                <section aria-labelledby="gets">
+                  <h3 id="gets" className={popupHeading}>
+                    {t.detail.gets}
+                  </h3>
+                  <div className="mt-5 space-y-6">
+                    {own.details.map((item, i) => {
+                      const Icon = benefitIcons[plan][i] ?? Sparkles;
+                      const left = i === limitItem[plan];
+                      return (
+                        <div key={item.title} className="flex gap-4">
+                          <span
+                            className={cn(
+                              "grid size-9 shrink-0 place-items-center rounded-lg",
+                              left ? "bg-ink-100 text-ink-600" : look.chip,
+                            )}
+                          >
+                            <Icon className="size-4.5" aria-hidden="true" />
+                          </span>
+                          <div className="min-w-0">
+                            <h4 className="font-sans text-lg leading-snug font-semibold text-ink-900">
+                              {item.title}
+                            </h4>
+                            <p className="mt-1.5 text-ink-700">{item.body}</p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
 
-        <section aria-labelledby="gets" className="mt-16 sm:mt-20">
-          <Reveal className={sheet}>
-            <div className={sheetGrid}>
-              <header className={sheetSide}>
-                <p className="text-sm font-semibold text-brand-700">
-                  {plans[plan].name}
-                </p>
-                <h2 id="gets" className="mt-2 text-3xl text-brand-900">
-                  {t.detail.gets}
-                </h2>
-                <p className="mt-4 text-ink-700">
-                  {price.main}
-                  <span className="block text-sm text-ink-600">
-                    {price.note}
-                  </span>
-                </p>
-              </header>
-              <div className="divide-y divide-ink-200 px-6 sm:px-10">
-                {own.details.map((item, i) => {
-                  const Icon = benefitIcons[plan][i] ?? Sparkles;
-                  const left = i === limitItem[plan];
-                  return (
-                    <div key={item.title} className="py-7 sm:py-9">
-                      <h3
-                        className={cn(
-                          "flex items-center gap-3 font-display text-xl",
-                          left ? "text-ink-700" : "text-brand-900",
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            "grid size-9 shrink-0 place-items-center rounded-lg",
-                            left ? "bg-ink-100 text-ink-600" : look.chip,
-                          )}
-                        >
-                          <Icon className="size-4.5" aria-hidden="true" />
-                        </span>
-                        {item.title}
-                      </h3>
-                      <p className={prose}>{item.body}</p>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </Reveal>
-        </section>
-
-        <section aria-labelledby="how" className="mt-8 sm:mt-10">
-          <Reveal className={sheet}>
-            <div className={sheetGrid}>
-              <header className={sheetSide}>
-                <h2 id="how" className="text-3xl text-brand-900">
-                  {t.detail.how}
-                </h2>
-              </header>
-              <ol className="px-6 py-7 sm:px-10 sm:py-9">
-                {t.steps[plan].map((step, i, all) => {
-                  const Icon = stepIcons[plan][i] ?? Sparkles;
-                  return (
-                    <li
-                      key={step.title}
-                      className="relative flex gap-4 pb-8 last:pb-0 sm:gap-5"
-                    >
-                      {/* The line down to the next step. */}
-                      {i < all.length - 1 && (
+                <section
+                  aria-labelledby="how"
+                  className="mt-9 border-t border-ink-200 pt-8"
+                >
+                  <h3 id="how" className={popupHeading}>
+                    {t.detail.how}
+                  </h3>
+                  <ol className="mt-5 space-y-6">
+                    {t.steps[plan].map((step, i) => (
+                      <li key={step.title} className="flex gap-4">
                         <span
                           aria-hidden="true"
                           className={cn(
-                            "absolute top-11 bottom-0 left-[1.0625rem] w-0.5",
-                            look.line,
+                            "grid size-9 shrink-0 place-items-center rounded-full font-semibold tabular-nums",
+                            look.step,
                           )}
-                        />
-                      )}
-                      <span
-                        className={cn(
-                          "relative grid size-9 shrink-0 place-items-center rounded-full",
-                          look.step,
-                        )}
-                      >
-                        <Icon className="size-4.5" aria-hidden="true" />
-                      </span>
-                      <div className="min-w-0">
-                        <h3 className="font-display text-xl text-brand-900">
-                          <span className="tabular-nums">{digit(i + 1)}.</span>{" "}
-                          {step.title}
-                        </h3>
-                        <p className="mt-2 max-w-[68ch] text-lg leading-relaxed text-ink-800">
-                          {step.body}
-                        </p>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
+                        >
+                          {digit(i + 1)}
+                        </span>
+                        <div className="min-w-0">
+                          <h4 className="font-sans text-lg leading-snug font-semibold text-ink-900">
+                            {step.title}
+                          </h4>
+                          <p className="mt-1.5 text-ink-700">{step.body}</p>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              </ReadMoreDialog>
             </div>
-          </Reveal>
-        </section>
+          </section>
+        </Reveal>
 
         <section className="relative isolate mt-16 overflow-hidden rounded-3xl bg-brand-950 px-6 py-10 text-center sm:mt-20 sm:px-10 sm:py-14">
           <BandGlow className="-z-10" />
@@ -356,10 +311,7 @@ export default async function MembershipPlanPage({
           </p>
           <Link
             href={joinHref}
-            className={cn(
-              buttonVariants({ variant: "accent", size: "lg" }),
-              "mt-6 h-auto min-h-13 px-6 py-2 text-center whitespace-normal",
-            )}
+            className={cn(joinButton, "mt-6")}
           >
             {own.apply}
             <ArrowRight aria-hidden="true" />
@@ -393,7 +345,7 @@ export default async function MembershipPlanPage({
                       plan={option}
                       locale={lang}
                       copy={t.sample}
-                      url={joinUrl}
+                      url={joinUrl(option)}
                     />
                   </div>
                   <div className="min-w-0">

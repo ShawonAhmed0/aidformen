@@ -80,7 +80,11 @@ function Field({
   );
 }
 
-/** The sample photo, with the word "sample" across its foot. */
+/**
+ * The sample photo, with the word "sample" across its foot. The faces are
+ * generated (Google Flow), nobody real. An SVG <image> skips next/image, so the
+ * files are already cut to this slot's 4:5 and kept small.
+ */
 function Photo({
   id,
   plan,
@@ -106,7 +110,7 @@ function Photo({
         <rect x={x} y={y} width={w} height={h} rx={r} />
       </clipPath>
       <g clipPath={`url(#${id}-photo)`}>
-        <image href={`/membership/sample-${plan}.svg`} x={x} y={y} width={w} height={h} preserveAspectRatio="xMidYMid slice" />
+        <image href={`/membership/sample-${plan}.webp`} x={x} y={y} width={w} height={h} preserveAspectRatio="xMidYMid slice" />
         <rect x={x} y={y + h - 36} width={w} height={36} className="fill-brand-950/75" />
         <text x={x + w / 2} y={y + h - 11} fontSize={19} fontWeight={700} textAnchor="middle" letterSpacing={2} className="fill-white">
           {mark}

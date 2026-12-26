@@ -10,8 +10,12 @@ export type MemberPlan = (typeof memberPlans)[number];
 export const paidPlans = ["general", "lifetime"] as const;
 export type PaidPlan = (typeof paidPlans)[number];
 
+/**
+ * "Primary member" is the client's name for the plan stored as `free` (Dec
+ * 2026); the id, ?plan=free and /membership/free are unchanged.
+ */
 export const planLabels: Record<MemberPlan, { bn: string; en: string }> = {
-  free: { bn: "ফ্রি সদস্য", en: "Free member" },
+  free: { bn: "প্রাথমিক সদস্য", en: "Primary member" },
   general: { bn: "সাধারণ সদস্য", en: "General member" },
   lifetime: { bn: "আজীবন / দাতা সদস্য", en: "Lifetime / donor member" },
 };
@@ -382,7 +386,7 @@ export function hasIdCard(member: Pick<MemberRow, "plan" | "expires_at" | "membe
 }
 
 export const standingLabels: Record<MemberStanding, { bn: string; en: string }> = {
-  free: { bn: "ফ্রি", en: "Free" },
+  free: { bn: "প্রাথমিক", en: "Primary" },
   active: { bn: "সক্রিয়", en: "Active" },
   expired: { bn: "মেয়াদ শেষ", en: "Expired" },
   lifetime: { bn: "আজীবন", en: "Lifetime" },

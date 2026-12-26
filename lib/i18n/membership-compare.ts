@@ -5,9 +5,9 @@ import type { MemberPlan } from "@/lib/types/members";
  * foundation's own wording, kept as written; the English is our translation.
  * Apart from membership.ts, which the join form ships to the browser.
  *
- * The foundation calls the free plan "online member" and the general plan
- * "paid member"; the form and the card say free and general, so the page
- * shows both names side by side.
+ * The foundation renamed the free plan "primary member" (Dec 2026), here in
+ * place of its earlier "online member". It calls the general plan "paid
+ * member"; the form and the card say general, so that page shows both names.
  */
 
 /** The made-up member on each sample card (components/members/SampleCard.tsx). */
@@ -50,6 +50,8 @@ type Compare = {
   detail: {
     switchLabel: string;
     glance: string;
+    readMore: string;
+    close: string;
     gets: string;
     how: string;
     ready: string;
@@ -75,7 +77,7 @@ const bn: Compare = {
       scan: "স্ক্যান করে যাচাই করুন",
     },
     free: {
-      kind: "অনলাইন মেম্বার",
+      kind: "প্রাথমিক সদস্য",
       name: "রিফাত হোসেন",
       status: "অনলাইন অ্যাকাউন্ট · সক্রিয়",
       joined: "১২.১২.২০২৬",
@@ -139,6 +141,8 @@ const bn: Compare = {
   detail: {
     switchLabel: "সদস্যপদের ধরন",
     glance: "এক নজরে",
+    readMore: "আরও পড়ুন",
+    close: "বন্ধ করুন",
     gets: "আপনি যা পাবেন",
     how: "কীভাবে যুক্ত হবেন",
     ready: "যুক্ত হতে প্রস্তুত?",
@@ -147,7 +151,7 @@ const bn: Compare = {
   steps: {
     free: [
       { title: "ফরম পূরণ করুন", body: "নাম, মোবাইল নম্বর, ইমেইল, পাসওয়ার্ড আর আপনার একটি ছবি। আর কিছু লাগবে না।" },
-      { title: "সঙ্গে সঙ্গে অ্যাকাউন্ট চালু", body: "কোনো ফি বা অপেক্ষা নেই: ফরম জমা দিলেই আপনি অনলাইন মেম্বার।" },
+      { title: "সঙ্গে সঙ্গে অ্যাকাউন্ট চালু", body: "কোনো ফি বা অপেক্ষা নেই: ফরম জমা দিলেই আপনি প্রাথমিক সদস্য।" },
       { title: "যুক্ত থাকুন", body: "সংগঠনের খবর ও হালনাগাদ পান। চাইলে যেকোনো সময় পেইড মেম্বার হতে পারবেন।" },
     ],
     general: [
@@ -172,9 +176,9 @@ const bn: Compare = {
   },
   plans: {
     free: {
-      title: "অনলাইন মেম্বার",
+      title: "প্রাথমিক সদস্য",
       forWhom: "যাঁরা কোনো আর্থিক খরচ ছাড়াই এইড ফর মেন ফাউন্ডেশনের আদর্শের সাথে যুক্ত থাকতে ও সচেতনতা বাড়াতে চান।",
-      apply: "অনলাইন মেম্বার হিসেবে যুক্ত হোন",
+      apply: "প্রাথমিক সদস্য হিসেবে যুক্ত হোন",
       details: [
         { title: "ফি", body: "সম্পূর্ণ বিনামূল্যে (কোনো মাসিক ফি নেই)।" },
         {
@@ -191,7 +195,7 @@ const bn: Compare = {
         },
         {
           title: "সীমাবদ্ধতা",
-          body: "অনলাইন মেম্বাররা কোনো অফিশিয়াল আইডি কার্ড, ভোটাধিকার বা কমিটিতে পদ পাওয়ার যোগ্য হবেন না।",
+          body: "প্রাথমিক সদস্যরা কোনো অফিশিয়াল আইডি কার্ড, ভোটাধিকার বা কমিটিতে পদ পাওয়ার যোগ্য হবেন না।",
         },
       ],
     },
@@ -202,7 +206,7 @@ const bn: Compare = {
       details: [
         {
           title: "ফি ও নবায়ন",
-          body: "নির্ধারিত মাসিক ফি প্রযোজ্য। (টানা ৩ মাস পেমেন্ট বকেয়া থাকলে সদস্যপদ স্বয়ংক্রিয়ভাবে ‘অনলাইন মেম্বার’-এ পরিবর্তিত হবে।)",
+          body: "নির্ধারিত মাসিক ফি প্রযোজ্য। (টানা ৩ মাস পেমেন্ট বকেয়া থাকলে সদস্যপদ স্বয়ংক্রিয়ভাবে ‘প্রাথমিক সদস্য’-এ পরিবর্তিত হবে।)",
         },
         {
           title: "QR-ভেরিফায়েড আইডি কার্ড",
@@ -267,7 +271,7 @@ const en: Compare = {
       scan: "Scan to verify",
     },
     free: {
-      kind: "Online member",
+      kind: "Primary member",
       name: "Rifat Hossain",
       status: "Online account · active",
       joined: "12.12.2026",
@@ -326,6 +330,8 @@ const en: Compare = {
   detail: {
     switchLabel: "Membership type",
     glance: "At a glance",
+    readMore: "Read more",
+    close: "Close",
     gets: "What you get",
     how: "How to join",
     ready: "Ready to join?",
@@ -334,7 +340,7 @@ const en: Compare = {
   steps: {
     free: [
       { title: "Fill in the form", body: "Your name, mobile number, email, a password and a photo of you. Nothing else." },
-      { title: "Your account opens at once", body: "No fee and no waiting: send the form and you are an online member." },
+      { title: "Your account opens at once", body: "No fee and no waiting: send the form and you are a primary member." },
       { title: "Stay involved", body: "Get the foundation's news and updates. You can become a paid member at any time." },
     ],
     general: [
@@ -359,9 +365,9 @@ const en: Compare = {
   },
   plans: {
     free: {
-      title: "Online member",
+      title: "Primary member",
       forWhom: "For people who want to stay connected to the ideals of Aid For Men Foundation and raise awareness at no cost.",
-      apply: "Join as an online member",
+      apply: "Join as a primary member",
       details: [
         { title: "Fee", body: "Completely free (no monthly fee)." },
         {
@@ -378,7 +384,7 @@ const en: Compare = {
         },
         {
           title: "Limits",
-          body: "Online members are not eligible for an official ID card, voting rights or a committee position.",
+          body: "Primary members are not eligible for an official ID card, voting rights or a committee position.",
         },
       ],
     },
@@ -389,7 +395,7 @@ const en: Compare = {
       details: [
         {
           title: "Fee and renewal",
-          body: "The set monthly fee applies. (If payment is overdue for 3 months in a row, the membership automatically changes to online member.)",
+          body: "The set monthly fee applies. (If payment is overdue for 3 months in a row, the membership automatically changes to primary member.)",
         },
         {
           title: "QR-verified ID card",

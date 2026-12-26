@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Suspense } from "react";
 import { ArrowRight } from "lucide-react";
 
 import { LocaleSwitcher } from "@/components/LocaleSwitcher";
@@ -11,6 +12,7 @@ import type { Locale } from "@/lib/i18n/config";
 import { cn } from "@/lib/utils";
 import { AccountLink } from "./AccountLink";
 import { BandGlow } from "./BandGlow";
+import { JoinLocaleSwitcher } from "./JoinLocaleSwitcher";
 
 /**
  * The membership form as the top sheet of a pad, lying over a navy band.
@@ -55,14 +57,17 @@ export function MembershipPad({
           <div className="order-last flex basis-full gap-2 sm:pl-23">
             <Link
               href={`/${locale}/membership/free`}
-              className={cn(buttonVariants({ variant: "outlineOnDark" }), "min-w-0 flex-1 bg-brand-950 px-4 text-sm sm:flex-none")}
+              className={cn(buttonVariants({ variant: "outlineOnDark" }), "min-w-0 shrink bg-brand-950 px-4 text-sm leading-tight whitespace-normal max-sm:flex-1")}
             >
               {t.joinLayout.compare}
               <ArrowRight aria-hidden="true" />
             </Link>
             <AccountLink locale={locale} login={membershipCompare[locale].login} account={membershipCompare[locale].myAccount} />
           </div>
-          <LocaleSwitcher locale={locale} label={switchLabel} className="shrink-0 self-center" />
+          {/* The address is read in the browser, so the page stays static. */}
+          <Suspense fallback={<LocaleSwitcher locale={locale} label={switchLabel} className="shrink-0 self-center" />}>
+            <JoinLocaleSwitcher locale={locale} label={switchLabel} className="shrink-0 self-center" />
+          </Suspense>
         </div>
 
         <div className="relative pb-3">

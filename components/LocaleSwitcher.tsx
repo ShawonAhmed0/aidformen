@@ -18,10 +18,13 @@ import { cn } from "@/lib/utils";
 export function LocaleSwitcher({
   locale,
   label,
+  query,
   className,
 }: {
   locale: Locale;
   label: string;
+  /** Kept on the way over, without the "?" (the join form's plan). */
+  query?: string;
   className?: string;
 }) {
   const pathname = usePathname();
@@ -46,7 +49,7 @@ export function LocaleSwitcher({
         return (
           <Link
             key={code}
-            href={switchLocalePath(pathname, code)}
+            href={`${switchLocalePath(pathname, code)}${query ? `?${query}` : ""}`}
             hrefLang={code}
             aria-current={active ? "true" : undefined}
             onClick={() => {

@@ -294,6 +294,11 @@ Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
 `/admin/members/payments` (check Bangla QR payments), `/admin/members/settings`
 (fees, QR image, pay-to details).
 
+- The plan stored as `free` is called **"Primary member" / "প্রাথমিক সদস্য"**
+  everywhere it is shown (the client's name, Dec 2026; it was "free member",
+  and "online member" on its own page). Only labels changed: the id,
+  `?plan=free`, `?standing=free` and `/membership/free` stay, and "Free" /
+  "বিনামূল্যে" is still its price.
 - `members` is one row per `auth.users` id. Members may write **only** profile
   columns (column-level grants). `plan`, `expires_at`, `member_no`,
   `member_code` and `designation` change only through the SECURITY DEFINER
@@ -416,14 +421,20 @@ Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
 - **`/join` is a sheet on a pad** (`MembershipPad`) over a plain navy band,
   lit softly from above (`BandGlow`, shared with `/membership`; the engraved
   rosette that was there distracted the client, so keep it plain): small logo, title,
-  language switch, then the form. `PlanPicker` shows each plan with its card
-  in miniature. `PadSection` puts the section name left of its fields from
+  language switch, then the form. The form **shows the membership and doesn't
+  ask** (the client's choice, Dec 2026): `ChosenPlan` names the plan from
+  `?plan=`, with its card in miniature and "Change" back to
+  `/membership/<plan>`. It carries the hidden `plan` field, which is what
+  makes `saveMemberProfile` enforce the plan's rules. A bare `/join` is the
+  primary plan, so nobody lands on a payment they didn't pick; the address is
+  the only place the plan lives, hence `JoinLocaleSwitcher`, which keeps it.
+  `PadSection` puts the section name left of its fields from
   `lg` and ticks it once its required fields are filled (`readProgress`). The
   client had the letterhead and the live draft profile taken out to shorten
   it; don't bring them back. `NavBar` returns null on that path, so the logo
   is the way home.
-- `JoinForm` is one set of uncontrolled fields, so what was typed survives a
-  change of plan. An error clears as soon as its field is edited (`errorOf`).
+- `JoinForm` is one set of uncontrolled fields. An error clears as soon as
+  its field is edited (`errorOf`).
 - Photo, proof and receipt are `UploadRow`s; the profile form keeps its own
   photo box and `IdDocumentPicker`. Both forms share `ProfessionField` and
   `RoleChips` (`InvolvementFields` is the two together).
@@ -462,12 +473,14 @@ Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
   chatbot's page list.
 - Top to bottom: "Already registered? Log in" (`AccountLink` with `hint` and
   `solid`; "My account" once signed in, read in the browser so the page stays
-  static), the plan switch, the **sample card** (`SampleCard`) and price,
-  then two sheets of running text: "What you get" (the foundation's five
-  details, each a title and a paragraph with a small icon) and "How to join"
-  (three steps, our text, `steps` in `membership-compare.ts`: keep them to
-  what the site does), the join button, the other two plans. The client
-  asked for paragraphs here in place of tiles; the wording is unchanged.
+  static), the plan switch, the **sample card** (`SampleCard`) and price, a
+  strip of five short answers, the join button, the other two plans. The
+  explanations sit behind **"Read more"** under the strip (`ReadMoreDialog`;
+  the client found them too long on the page, Dec 2026): "What you get" (the
+  foundation's five details) and "How to join" (three steps, our text,
+  `steps` in `membership-compare.ts`: keep them to what the site does). The
+  text is server-rendered into the closed `<dialog>`, so search engines still
+  read it; don't mount it on open.
 - `PlanStage` animates moving between plans: it remembers the last plan shown
   in module state, so the card and text come in from the side the visitor
   moved to and the switch's white highlight glides across. Icons follow the
@@ -476,20 +489,23 @@ Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
   (`lib/members/plan-price.ts`). `/join` has the same "Log in" link and a
   "What each membership includes" link to `/membership/free`.
 - The samples are one SVG each in CR80 units (1012 × 638), with a made-up
-  member: drawn portraits (`public/membership/sample-*.svg`, no real
-  person), "নমুনা / SAMPLE" across the photo, member ID `AFM-2026-00000`
+  member: portraits generated in Google Flow
+  (`public/membership/sample-*.webp`, 480 × 600, no real person; the client
+  wanted human faces, not drawings), "নমুনা / SAMPLE" across the photo,
+  member ID `AFM-2026-00000`
   (never issued: the sequence starts at 1). Free is a white digital pass with
   no QR, general navy, lifetime struck in gold with a passing sheen
   (`animate-card-sheen`, off with reduced motion). The QR is drawn on the
-  server and opens `/join`. `PlanPicker`'s chips copy the three looks.
+  server and opens `/join?plan=<plan>`. `ChosenPlan`'s chip copies the three
+  looks.
 - The general and lifetime samples are what members download: `drawIdCard`
   draws the same card on canvas, and both share their shapes (rosette,
   waves, crown, ribbon, dotted QR) through `lib/members/card-art.ts`. Change
   one and check the other. Free members still get no card or pass at all.
 - The text lives in `lib/i18n/membership-compare.ts`, apart from
   `membership.ts` so the join form doesn't ship it. The Bengali is the
-  client's wording, kept as written. They say "online member" and "paid
-  member" where the form and card say free and general: the page shows both.
+  client's wording, kept as written. They say "paid member" where the form
+  and card say general: that page shows both.
 - **It promises things the site doesn't do yet** (Dec 2026): the app and its
   notifications, comments by free members (`submit_archive_comment` takes
   active paid members only), members submitting writing, the change to free
@@ -530,8 +546,8 @@ Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
   Previews built by `cardFrontData` (receipt, payment queue) pass
   `verifyUrl: null` and get a blank tile, never a QR that checks nothing; an
   unapproved one carries a red tape band (`stamp`), since faint red lettering
-  vanished on the navy card. Sample portraits need `width`/`height` on their
-  `<svg>`: a sizeless image draws nothing on canvas.
+  vanished on the navy card. An SVG used as a photo needs `width`/`height` on
+  its `<svg>`: a sizeless image draws nothing on canvas.
 - **The card's QR opens `/[lang]/v/<verify_token>`**, never the member ID:
   IDs are sequential, so a lookup by ID would publish a scrapeable member
   list. `verify_token` is 16 hex, in no grant; `verify_member_card()` returns

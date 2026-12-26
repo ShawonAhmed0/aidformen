@@ -12,20 +12,15 @@ const bn = {
   },
   plans: {
     free: {
-      name: "ফ্রি সদস্য",
+      name: "প্রাথমিক সদস্য",
       price: "বিনামূল্যে",
-      points: ["নিবন্ধন", "সাধারণ হালনাগাদ ও খবর"],
-      // Kept out of `points`, which are shown with ticks.
-      without: "পরিচয়পত্র নেই",
     },
     general: {
       name: "সাধারণ সদস্য",
-      points: ["যাচাইকৃত সদস্য নম্বর", "ডিজিটাল সদস্য পরিচয়পত্র", "অনুষ্ঠান ও কার্যক্রমের খবর"],
     },
     lifetime: {
       name: "আজীবন / দাতা সদস্য",
       price: "এককালীন অনুদান",
-      points: ["স্থায়ী সদস্যপদ", "বিশেষ সদস্য পরিচয়পত্র", "নবায়নের প্রয়োজন নেই"],
     },
     admission: (fee: string) => `ভর্তি ফি ${fee}`,
     monthly: (fee: string) => `${fee}/মাস`,
@@ -68,6 +63,7 @@ const bn = {
   joinLayout: {
     home: "ওয়েবসাইটের প্রথম পাতা",
     compare: "কোন সদস্যপদে কী পাবেন",
+    changePlan: "বদলান",
     signedIn: "আপনি লগইন করা আছেন।",
     account: "আপনার তথ্য",
     accountHint: "এই ইমেইল ও পাসওয়ার্ড দিয়ে পরে লগইন করবেন।",
@@ -89,11 +85,11 @@ const bn = {
     remarks: "মন্তব্য",
     remarksPlaceholder: "যেমন: জেলা পর্যায়ে স্বেচ্ছাসেবক হিসেবে কাজ করতে চাই।",
     submit: "আবেদন জমা দিন",
-    submitFree: "ফ্রি অ্যাকাউন্ট খুলুন",
+    submitFree: "প্রাথমিক সদস্য হিসেবে যুক্ত হোন",
     submitPaid: (amount: string) => `পেমেন্টসহ আবেদন জমা দিন (${amount})`,
     afterPaid: "জমা দিলেই রসিদ পাবেন। প্রশাসক যাচাই করে স্থায়ী সদস্য নম্বর ও পরিচয়পত্র দেবেন।",
     afterPayLater: "নিবন্ধনের পর অ্যাকাউন্ট থেকে ফি দেবেন।",
-    afterFree: "সঙ্গে সঙ্গে চালু হবে। ছবি ও অন্যান্য তথ্য পরে অ্যাকাউন্ট থেকে যোগ করতে পারবেন।",
+    afterFree: "সঙ্গে সঙ্গে চালু হবে। অন্যান্য তথ্য পরে অ্যাকাউন্ট থেকে যোগ করতে পারবেন।",
   },
   account: {
     title: "আমার সদস্যপদ",
@@ -106,7 +102,7 @@ const bn = {
     validUntil: (date: string) => `মেয়াদ ${date} পর্যন্ত`,
     expiredOn: (date: string) => `মেয়াদ শেষ হয়েছে ${date}`,
     lifetime: "আজীবন সদস্যপদ",
-    freeNote: "ফ্রি সদস্যরা সাধারণ হালনাগাদ পান। পরিচয়পত্র ও সদস্য নম্বর পেতে সাধারণ বা আজীবন সদস্য হোন।",
+    freeNote: "প্রাথমিক সদস্যরা সাধারণ হালনাগাদ পান। পরিচয়পত্র ও সদস্য নম্বর পেতে সাধারণ বা আজীবন সদস্য হোন।",
     designation: "পদবি",
     pendingTitle: "পেমেন্ট যাচাই হচ্ছে",
     pendingBody: (amount: string, trx: string) =>
@@ -303,19 +299,15 @@ const en: MembershipCopy = {
   },
   plans: {
     free: {
-      name: "Free member",
+      name: "Primary member",
       price: "Free",
-      points: ["Registration", "General news and updates"],
-      without: "No ID card",
     },
     general: {
       name: "General member",
-      points: ["Verified member ID", "Digital membership ID card", "News of programmes and events"],
     },
     lifetime: {
       name: "Lifetime / donor member",
       price: "One-time donation",
-      points: ["Permanent membership", "Special membership ID card", "Never needs renewal"],
     },
     admission: (fee: string) => `${fee} admission fee`,
     monthly: (fee: string) => `${fee}/month`,
@@ -358,6 +350,7 @@ const en: MembershipCopy = {
   joinLayout: {
     home: "Website home page",
     compare: "What each membership includes",
+    changePlan: "Change",
     signedIn: "You are already logged in.",
     account: "Your details",
     accountHint: "You will log in with this email and password.",
@@ -379,11 +372,11 @@ const en: MembershipCopy = {
     remarks: "Comments / remarks",
     remarksPlaceholder: "For example: I'd like to volunteer in my district.",
     submit: "Submit application",
-    submitFree: "Create free account",
+    submitFree: "Join as a primary member",
     submitPaid: (amount: string) => `Submit application with payment (${amount})`,
     afterPaid: "You get a receipt right away. An administrator then checks the payment and issues your member ID and ID card.",
     afterPayLater: "You pay the fee from your account after registering.",
-    afterFree: "It starts right away. You can add a photo and other details later from your account.",
+    afterFree: "It starts right away. You can add other details later from your account.",
   },
   account: {
     title: "My membership",
@@ -396,7 +389,7 @@ const en: MembershipCopy = {
     validUntil: (date: string) => `Valid until ${date}`,
     expiredOn: (date: string) => `Expired on ${date}`,
     lifetime: "Lifetime membership",
-    freeNote: "Free members get general updates. For an ID card and member ID, become a general or lifetime member.",
+    freeNote: "Primary members get general updates. For an ID card and member ID, become a general or lifetime member.",
     designation: "Designation",
     pendingTitle: "Payment being verified",
     pendingBody: (amount: string, trx: string) =>

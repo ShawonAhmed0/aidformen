@@ -32,9 +32,9 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { ChosenPlan } from "./ChosenPlan";
 import { DistrictPicker } from "./DistrictPicker";
 import { ProfessionField, RoleChips } from "./InvolvementFields";
-import { PlanPicker } from "./PlanPicker";
 import { Select } from "./Select";
 import { UploadRow, type PickedFile } from "./UploadRow";
 
@@ -103,9 +103,10 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
   const t = membershipCopy[locale];
   const router = useRouter();
   const requested = useSearchParams().get("plan");
-  const [plan, setPlan] = useState<MemberPlan>(
-    (memberPlans as readonly string[]).includes(requested ?? "") ? (requested as MemberPlan) : "general"
-  );
+  // Chosen on /membership/<plan>. A bare /join (the homepage button, the login
+  // page) is a primary membership: the form no longer asks, and nobody should
+  // land on a payment they didn't pick.
+  const plan: MemberPlan = (memberPlans as readonly string[]).includes(requested ?? "") ? (requested as MemberPlan) : "free";
   const [showPassword, setShowPassword] = useState(false);
   const [pending, setPending] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
@@ -125,8 +126,8 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
   const layout = membershipCopy[locale].joinLayout;
   const number = (n: number) => n.toLocaleString(locale === "bn" ? "bn-BD" : "en-IN");
 
-  // A free account is four fields and a photo. Proof of identity, blood group
-  // and profession are asked of paying members; a free one adds them on
+  // A primary member gives four fields and a photo. Proof of identity, blood group
+  // and profession are asked of paying members; a primary one adds them on
   // upgrading (needsCardDetails).
   const full = plan !== "free";
   // Until an admin adds the Bangla QR (or a pay-to number), a paid plan still
@@ -267,8 +268,7 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
     // fails, the account page asks for what is missing (its profile form
     // takes the same photo and document), so nothing is lost but a retry.
     try {
-      // A document picked before switching to the free plan is left out.
-      await completeRegistration(form, photo, full ? doc : null, trxId, amount, payLater, finish);
+      await completeRegistration(form, photo, doc, trxId, amount, payLater, finish);
     } catch (problem) {
       // A dropped connection mid-way: the account exists, so never leave the button spinning.
       console.error("[join]", problem);
@@ -361,7 +361,7 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
   const accountDone = progress.account && (full ? progress.confirmed : Boolean(photo));
   const aboutDone = progress.about && Boolean(photo && doc);
   const paymentDone = progress.trx && Boolean(receipt && paidAmount);
-  // One picker in either place, so a photo picked on one plan stays on another.
+  // In "Your details" for a primary member, with the card details for the others.
   const photoRow = (
     <UploadRow
       {...fileLabels}
@@ -404,16 +404,8 @@ export function JoinForm({ locale, settings }: { locale: "bn" | "en"; settings: 
         </p>
       )}
 
-      <div className="px-4 pt-5 pb-6 sm:px-8 sm:pt-8 lg:px-10">
-        <PlanPicker
-          locale={locale}
-          plan={plan}
-          prices={planPrice}
-          onChange={(option) => {
-            setPlan(option);
-            setErrors({});
-          }}
-        />
+      <div className="px-4 py-4 sm:px-8 sm:py-5 lg:px-10">
+        <ChosenPlan locale={locale} plan={plan} price={planPrice[plan]} />
       </div>
 
       <PadSection id="join-account" title={layout.account} hint={layout.accountHint} done={accountDone && layout.done}>
