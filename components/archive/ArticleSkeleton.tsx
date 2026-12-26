@@ -1,3 +1,4 @@
+import { ReadMoreRailSkeleton } from "@/components/archive/ReadMoreRail";
 import { Container } from "@/components/ui/container";
 
 /**
@@ -13,7 +14,7 @@ export function ArticleSkeleton() {
             <Container>
                 <div
                     aria-hidden="true"
-                    className="mx-auto grid max-w-5xl gap-12 motion-safe:animate-pulse lg:grid-cols-[minmax(0,44rem)_17rem] lg:justify-between lg:gap-10"
+                    className="mx-auto grid max-w-5xl gap-12 motion-safe:animate-pulse lg:grid-cols-[minmax(0,44rem)_17rem] lg:justify-between lg:gap-10 xl:max-w-none xl:grid-cols-[minmax(0,44rem)_20rem]"
                 >
                     <div>
                         <div className="h-4 w-40 rounded-full bg-ink-100" />
@@ -33,17 +34,8 @@ export function ArticleSkeleton() {
                             ))}
                         </div>
                     </div>
-                    <div className="hidden space-y-4 lg:block">
-                        <div className="h-5 w-32 rounded-full bg-ink-100" />
-                        {[0, 1, 2].map((i) => (
-                            <div key={i} className="flex gap-3">
-                                <div className="aspect-4/3 w-24 shrink-0 rounded-lg bg-ink-100" />
-                                <div className="flex-1 space-y-2 pt-1">
-                                    <div className="h-3 rounded-full bg-ink-100" />
-                                    <div className="h-3 w-2/3 rounded-full bg-ink-100" />
-                                </div>
-                            </div>
-                        ))}
+                    <div className="hidden lg:block">
+                        <ReadMoreRailSkeleton />
                     </div>
                 </div>
             </Container>

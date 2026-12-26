@@ -1,7 +1,8 @@
 import { cn } from "@/lib/utils";
 
 /**
- * The only ornament on the navy bands of /join and the membership pages:
+ * The only ornament on the site's navy surfaces (/join, the membership pages,
+ * the "Read more" rail):
  * light falling from above, too soft to read as a shape. It replaced an
  * engraved rosette the client found distracting (Dec 2026).
  */

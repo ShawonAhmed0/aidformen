@@ -351,6 +351,11 @@
     border-radius: var(--radius-xs);
   }
 
+  /* The same ring on a navy panel, where brand-600 falls under 3:1. */
+  [data-surface="dark"] :focus-visible {
+    outline-color: var(--color-brand-200);
+  }
+
   ::selection {
     background: var(--color-brand-100);
     color: var(--color-brand-950);

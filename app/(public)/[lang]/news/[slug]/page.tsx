@@ -5,7 +5,6 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import {
   ArrowLeft,
-  ArrowRight,
   CalendarDays,
   Download,
   ExternalLink,
@@ -25,6 +24,7 @@ import { HomeAboutAudioPlayer } from "@/components/HomeAboutAudioPlayer";
 import { ShareActions } from "@/components/ShareActions";
 import { ArchiveComments } from "@/components/archive/ArchiveComments";
 import { ImageLightbox } from "@/components/archive/ImageLightbox";
+import { ReadMoreRail, ReadMoreRailSkeleton } from "@/components/archive/ReadMoreRail";
 import { VideoEmbed } from "@/components/archive/VideoEmbed";
 import { EditorialContent } from "@/components/content/EditorialContent";
 import { Badge } from "@/components/ui/badge";
@@ -203,10 +203,12 @@ export default async function NewsDetailPage({ params }: Props) {
 
         <Container className="py-8 sm:py-10 lg:py-14">
           {/* Title, cover and text share one column, so all three start and
-              end on the same edges; related posts sit beside it. */}
+              end on the same edges; related posts sit beside it. From xl the
+              pair fills the container, which gives the rail room for whole
+              headlines without narrowing the text. */}
           <div
             data-news-layout
-            className="mx-auto grid max-w-5xl gap-12 lg:grid-cols-[minmax(0,44rem)_17rem] lg:justify-between lg:gap-10"
+            className="mx-auto grid max-w-5xl gap-12 lg:grid-cols-[minmax(0,44rem)_17rem] lg:justify-between lg:gap-10 xl:max-w-none xl:grid-cols-[minmax(0,44rem)_20rem]"
           >
             <div className="min-w-0">
               <header>
@@ -665,13 +667,18 @@ export default async function NewsDetailPage({ params }: Props) {
             </div>
 
             <Suspense
-              fallback={<RelatedNewsSkeleton title={t.archive.relatedNews} />}
+              fallback={
+                <div aria-hidden="true" className="hidden lg:block" data-print-hide>
+                  <ReadMoreRailSkeleton />
+                </div>
+              }
             >
               <RelatedNewsAside
                 current={entry}
                 lang={lang}
                 title={t.archive.relatedNews}
-                viewAll={
+                viewAll={t.archive.viewAll}
+                viewAllLabel={
                   item.section === "news_archive"
                     ? t.archive.viewAllResearch
                     : t.archive.viewAllNews
@@ -721,23 +728,24 @@ function AudioRecording({
   );
 }
 
+/** "Read more" beside a post, or below it on phones and tablets. */
 async function RelatedNewsAside({
   current,
   lang,
   title,
   viewAll,
+  viewAllLabel,
   viewAllHref,
 }: {
   current: ArchiveEntry;
   lang: "bn" | "en";
   title: string;
   viewAll: string;
+  viewAllLabel: string;
   viewAllHref: string;
 }) {
   const entries = await getRelatedArchiveEntries(current);
   if (entries.length === 0) return null;
-
-  const items = entries.map((entry) => resolveArchiveEntry(lang, entry));
 
   return (
     <aside
@@ -745,85 +753,23 @@ async function RelatedNewsAside({
       className="min-w-0"
       data-print-hide
     >
-      <div className="rounded-2xl border border-ink-200 bg-surface-sunken p-5 lg:sticky lg:top-24">
-        <h2
-          id="related-news-heading"
-          className="text-sm font-bold tracking-[0.08em] text-brand-950 uppercase"
-        >
-          {title}
-        </h2>
-
-        <nav
-          aria-label={title}
-          className="mt-2 grid gap-x-6 sm:grid-cols-2 lg:grid-cols-1"
-        >
-          {items.map((related) => (
-            <Link
-              key={related.id}
-              href={archiveEntryHref(lang, related)}
-              className="group grid min-w-0 grid-cols-[4.75rem_minmax(0,1fr)] gap-3 border-b border-ink-200 py-3 transition-ui hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
-            >
-              <span className="relative aspect-4/3 overflow-hidden rounded-lg bg-brand-50">
-                {related.cover ? (
-                  <Image
-                    src={related.cover}
-                    alt=""
-                    fill
-                    sizes="88px"
-                    className="object-cover transition-transform duration-300 group-hover:scale-105"
-                  />
-                ) : (
-                  <span className="flex size-full items-center justify-center text-brand-600">
-                    <Newspaper className="size-5" aria-hidden="true" />
-                  </span>
-                )}
-              </span>
-              <span className="min-w-0 self-center">
-                {related.date && (
-                  <span className="block text-xs text-ink-500">
-                    {related.date}
-                  </span>
-                )}
-                <span className="mt-1 line-clamp-3 block font-display text-sm font-semibold leading-snug text-brand-950 group-hover:text-brand-700">
-                  {related.heading}
-                </span>
-              </span>
-            </Link>
-          ))}
-        </nav>
-
-        <Link
-          href={viewAllHref}
-          className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-700 transition-ui hover:text-brand-900"
-        >
-          {viewAll}
-          <ArrowRight className="size-4" aria-hidden="true" />
-        </Link>
-      </div>
-    </aside>
-  );
-}
-
-function RelatedNewsSkeleton({ title }: { title: string }) {
-  return (
-    <aside
-      aria-hidden="true"
-      className="hidden rounded-2xl border border-ink-200 bg-surface-sunken p-5 lg:block"
-      data-print-hide
-    >
-      <h2 className="text-sm font-bold tracking-[0.08em] text-brand-950 uppercase">
-        {title}
-      </h2>
-      <div className="mt-2 divide-y divide-ink-200">
-        {[0, 1, 2].map((item) => (
-          <div
-            key={item}
-            className="h-24 animate-pulse py-3 motion-reduce:animate-none"
-          >
-            <div className="h-full rounded-lg bg-ink-100" />
-          </div>
-        ))}
-      </div>
+      <ReadMoreRail
+        title={title}
+        viewAll={viewAll}
+        viewAllLabel={viewAllLabel}
+        viewAllHref={viewAllHref}
+        stories={entries.map((entry) => {
+          const story = resolveArchiveEntry(lang, entry);
+          return {
+            id: story.id,
+            href: archiveEntryHref(lang, story),
+            heading: story.heading,
+            cover: story.cover,
+            category: story.category,
+            date: story.date,
+          };
+        })}
+      />
     </aside>
   );
 }
