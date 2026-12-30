@@ -1,15 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, BellRing, ExternalLink, Lock, MessageCircle, Phone, UserRound } from "lucide-react";
+import { ArrowLeft, BellRing, ExternalLink, Lock, UserRound } from "lucide-react";
 
 import { MemberAdminEditor } from "@/components/admin/MemberAdminEditor";
 import { ReissueCardButton } from "@/components/admin/ReissueCardButton";
 import { PaymentCard } from "@/components/admin/PaymentCard";
+import { ChangeHistory, ContactHistory } from "@/components/admin/members/ledger/histories";
+import { MemberContact } from "@/components/admin/members/ledger/MemberContact";
 import { IdCardView } from "@/components/members/IdCardView";
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
 import { getMemberDetail, needsRenewal } from "@/lib/content/members";
-import { SITE_ORIGIN } from "@/lib/site";
+import { getMemberLedger } from "@/lib/content/outreach";
 import { getAdminLocale } from "@/lib/i18n/admin-server";
 import { cardViewLabels, issuedCardData } from "@/lib/members/card-front";
 import {
@@ -56,8 +57,10 @@ const copy = {
     noPayments: "কোনো পেমেন্ট নেই।",
     renewalSoon: (d: string) => `মেয়াদ শেষ হবে ${d}। নবায়নের কথা মনে করিয়ে দিন।`,
     renewalLapsed: (d: string) => `মেয়াদ শেষ হয়েছে ${d}। নবায়নের জন্য যোগাযোগ করুন।`,
-    call: "ফোন করুন",
-    whatsapp: "WhatsApp-এ মনে করান",
+    contact: "যোগাযোগ",
+    contactLog: "যোগাযোগের লগ",
+    changes: "পরিবর্তনের লগ",
+    changesHint: "সদস্যপদ, মেয়াদ, পদবি, কার্ড ও পেমেন্টের সিদ্ধান্ত কে কবে বদলেছেন। অ্যাডমিন প্যানেল থেকে এই লগ মোছা বা বদলানো যায় না।",
     cardTitle: "সদস্য পরিচয়পত্র",
     cardHint: "সদস্য নিজের অ্যাকাউন্টে এই কার্ডই পান। চাইলে এখান থেকে ডাউনলোড বা প্রিন্ট করে দিতে পারেন।",
     cardExpired: "মেয়াদ শেষ হওয়ায় পরিচয়পত্রটি এখন বন্ধ। নবায়ন অনুমোদন করলে আবার চালু হবে।",
@@ -92,8 +95,10 @@ const copy = {
     noPayments: "No payments.",
     renewalSoon: (d: string) => `Membership ends on ${d}. Remind them to renew.`,
     renewalLapsed: (d: string) => `Membership ended on ${d}. Get in touch about renewing.`,
-    call: "Call",
-    whatsapp: "Remind on WhatsApp",
+    contact: "Contact",
+    contactLog: "Contact log",
+    changes: "Change log",
+    changesHint: "Who changed the membership, expiry, designation or card, or decided a payment, and when. It can't be edited or deleted from the admin panel.",
     cardTitle: "Membership ID card",
     cardHint: "The member has this same card in their own account. You can also download or print it for them here.",
     cardExpired: "The membership has ended, so the card is off. Approving a renewal turns it back on.",
@@ -106,7 +111,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export default async function AdminMemberPage({ params }: { params: Promise<{ id: string }> }) {
   const [{ id }, locale] = await Promise.all([params, getAdminLocale()]);
   if (!UUID.test(id)) notFound();
-  const detail = await getMemberDetail(id);
+  const [detail, ledger] = await Promise.all([
+    getMemberDetail(id),
+    // The page is worth showing without its logs; each says so when unread.
+    getMemberLedger(id).catch(() => null),
+  ]);
   if (!detail) notFound();
 
   const t = copy[locale];
@@ -118,12 +127,6 @@ export default async function AdminMemberPage({ params }: { params: Promise<{ id
     );
 
   const renewal = member.expires_at && needsRenewal(member) ? member.expires_at : null;
-  // Bengali regardless of the admin's language: it goes to the member.
-  const reminder = renewal
-    ? encodeURIComponent(
-        `আসসালামু আলাইকুম ${member.full_name}, এইড ফর মেন ফাউন্ডেশনে আপনার সদস্যপদের মেয়াদ ${new Intl.DateTimeFormat("bn-BD", { dateStyle: "long", timeZone: "Asia/Dhaka" }).format(new Date(renewal))} ${standing === "expired" ? "শেষ হয়েছে" : "শেষ হচ্ছে"}। নবায়ন করতে: ${SITE_ORIGIN}/bn/account`
-      )
-    : "";
 
   const card = hasIdCard(member) ? issuedCardData(member, locale) : null;
 
@@ -177,23 +180,25 @@ export default async function AdminMemberPage({ params }: { params: Promise<{ id
           <p className="min-w-0 flex-1 text-sm font-medium text-ink-900">
             {standing === "expired" ? t.renewalLapsed(date(renewal)) : t.renewalSoon(date(renewal))}
           </p>
-          <div className="flex flex-wrap gap-2">
-            <a href={`tel:${member.phone}`} className={buttonVariants({ variant: "outline" })}>
-              <Phone aria-hidden="true" />
-              {t.call}
-            </a>
-            <a
-              href={`https://wa.me/88${member.phone}?text=${reminder}`}
-              target="_blank"
-              rel="noreferrer"
-              className={buttonVariants({ variant: "outline" })}
-            >
-              <MessageCircle aria-hidden="true" />
-              {t.whatsapp}
-            </a>
-          </div>
         </section>
       )}
+
+      <section className="rounded-xl border border-ink-200 bg-surface p-5 shadow-xs">
+        <h2 className="mb-3 text-base font-semibold text-ink-900">{t.contact}</h2>
+        <MemberContact
+          member={{
+            id: member.id,
+            full_name: member.full_name,
+            phone: member.phone,
+            email: member.email,
+            plan: member.plan,
+            expires_at: member.expires_at,
+            do_not_contact: Boolean(member.do_not_contact),
+          }}
+        />
+        <h3 className="mt-5 mb-3 border-t border-ink-100 pt-4 font-sans text-sm font-semibold text-ink-900">{t.contactLog}</h3>
+        <ContactHistory contacts={ledger?.contacts ?? null} locale={locale} />
+      </section>
 
       {member.member_code && (
         // #card: where an approval and the payment history link to.
@@ -289,6 +294,12 @@ export default async function AdminMemberPage({ params }: { params: Promise<{ id
         ) : (
           payments.map((payment) => <PaymentCard key={payment.id} payment={payment} locale={locale} />)
         )}
+      </section>
+
+      <section className="rounded-xl border border-ink-200 bg-surface p-5 shadow-xs">
+        <h2 className="mb-1 text-base font-semibold text-ink-900">{t.changes}</h2>
+        <p className="mb-3 text-sm text-ink-600">{t.changesHint}</p>
+        <ChangeHistory changes={ledger?.changes ?? null} locale={locale} />
       </section>
     </div>
   );

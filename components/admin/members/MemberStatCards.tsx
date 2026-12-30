@@ -5,8 +5,12 @@ import Link from "next/link";
 import { animate, motion, MotionConfig, useReducedMotion } from "motion/react";
 import {
   ArrowDownRight,
+  ArrowDownToLine,
   ArrowRight,
   ArrowUpRight,
+  BadgeCheck,
+  BellRing,
+  Hourglass,
   Inbox,
   TrendingUp,
   Users,
@@ -23,7 +27,15 @@ export type StatChip = {
 };
 
 export type MemberStat = {
-  id: "total" | "pending" | "growth" | "dues";
+  id:
+    | "total"
+    | "pending"
+    | "growth"
+    | "dues"
+    | "received"
+    | "accepted"
+    | "waiting"
+    | "renewals";
   label: string;
   value: number;
   /** How the figure is written: a plain count, or taka. */
@@ -42,6 +54,10 @@ const icons: Record<MemberStat["id"], LucideIcon> = {
   pending: Inbox,
   growth: TrendingUp,
   dues: Wallet,
+  received: ArrowDownToLine,
+  accepted: BadgeCheck,
+  waiting: Hourglass,
+  renewals: BellRing,
 };
 
 const chipTone: Record<StatChip["tone"], string> = {

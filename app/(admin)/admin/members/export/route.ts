@@ -1,6 +1,9 @@
 import { requireAdmin } from "@/lib/actions/shared";
 import { filterMembers, getAllMembers, parseMemberFilters } from "@/lib/content/members";
+import { getContactSummaries } from "@/lib/content/outreach";
 import { getAdminLocale } from "@/lib/i18n/admin-server";
+import { dhakaToday } from "@/lib/members/growth";
+import { cell, csvResponse, digitsCell } from "@/lib/reports/csv";
 import { addSheet, newWorkbook, xlsxResponse } from "@/lib/reports/workbook";
 import {
   districtLabel,
@@ -12,6 +15,7 @@ import {
   roleLabel,
   standingLabels,
 } from "@/lib/types/members";
+import { matchesContact, parseContactFilter } from "@/lib/types/outreach";
 
 const headers = {
   bn: [
@@ -64,16 +68,6 @@ const newLabel = { bn: "নতুন (৩০ দিন)", en: "New (30 days)" };
 /** The mobile column, kept as text so Excel doesn't drop its leading 0. */
 const PHONE_COLUMN = headers.en.indexOf("Mobile");
 
-function quote(text: string) {
-  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
-/** Member-typed text: a leading = + - @ would run as a formula in a spreadsheet. */
-function cell(value: string | number | null | undefined) {
-  const text = value == null ? "" : String(value);
-  return quote(/^[=+\-@\t\r]/.test(text) ? `'${text}` : text);
-}
-
 /**
  * The member list as CSV or Excel (`?format=xlsx`), with the page's filters.
  * NID and address are left out on purpose: an exported file is easily
@@ -89,7 +83,17 @@ export async function GET(request: Request) {
   if (!result.ok) return new Response("Could not load the members.", { status: 503 });
 
   // Oldest first, the way a register reads.
-  const rows = filterMembers(result.members, parseMemberFilters(params)).reverse();
+  let rows = filterMembers(result.members, parseMemberFilters(params)).reverse();
+
+  // The re-contact page's call list: its last-contact filter, and nobody who
+  // asked to be left alone.
+  const calls = params.list === "calls";
+  if (calls) {
+    const contact = parseContactFilter(params.contact);
+    const contacts = contact ? await getContactSummaries() : new Map();
+    if (!contacts) return new Response("Could not load the contact log.", { status: 503 });
+    rows = rows.filter((m) => !m.do_not_contact && matchesContact(contact, contacts.get(m.id), dhakaToday()));
+  }
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" });
   const date = (iso: string | null) => (iso ? day.format(new Date(iso)) : "");
 
@@ -145,18 +149,10 @@ export async function GET(request: Request) {
     headers[locale].map(cell).join(","),
     ...values.map((row) =>
       row
-        // Keeps the phone's leading 0 in Excel; it is validated digits, so the
-        // one cell allowed to be a formula.
-        .map((value, index) => (index === PHONE_COLUMN && value ? quote(`="${value}"`) : cell(value)))
+        .map((value, index) => (index === PHONE_COLUMN ? digitsCell(value as string) : cell(value)))
         .join(",")
     ),
   ];
 
-  return new Response(`﻿${lines.join("\r\n")}\r\n`, {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="members-${stamp}.csv"`,
-      "Cache-Control": "no-store",
-    },
-  });
+  return csvResponse(lines, `${calls ? "call-list" : "members"}-${stamp}.csv`);
 }

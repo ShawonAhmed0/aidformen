@@ -414,8 +414,51 @@ Plans: `free`, `general` (admission + monthly or yearly dues), `lifetime`
   `<Link>` to a hash fires no `hashchange`.
 - The admin header shows the 30-day count to admins only (one `head` count
   in the layout; RLS gives editors 0).
-- Not built yet: follow-up status and notes, priority score, coordinator
-  role, donation/app analytics, importing the client's old form data.
+- Not built yet: priority score, coordinator role, donation/app analytics,
+  importing the client's old form data.
+
+### Collections, member record, re-contact (migration 0035)
+
+From the client's AI-written spec of 27 Dec 2026, cut to what the site can do.
+**0035 is not applied live yet** (30 Dec 2026): until it is, each reader below
+says "could not be read" and names the migration, never zeros. Keep that: a
+failed read must not look like an empty one.
+
+- **`/admin/members/collections`**: one day's money (submitted, accepted,
+  waiting, renewals due), a 7-day chart (`payment_days()`, Dhaka days, by when
+  the member sent it; returned payments counted apart), day and method
+  filters, the payment list (200 at most) and its CSV. `LiveRefresh` re-reads
+  it every minute.
+- **Member record drawer** (`components/admin/members/ledger/`): `LedgerHost`
+  sits in `members/layout.tsx`; a `LedgerLink` opens it with a window event
+  and stays a real link to the full page (before hydration, in a new tab).
+  Its data comes from `/admin/members/<id>/ledger`, a route handler. Toasts
+  sit under an open dialog, so results are said inside it.
+- **No taka "due" is ever shown.** Membership is prepaid and lapses, so there
+  is no debt: we show who lapsed, since when and what renewing costs. "Total
+  paid" is what the site recorded, not old cash. The client's rule is still open.
+- **`/admin/members/outreach`**: ready lists, saved lists (`member_segments`,
+  a filter query with a name), a message with {name} and {expiry} filled in,
+  then WhatsApp / Call / Log per person. The site sends **nothing**: WhatsApp
+  opens with the text typed and a person presses send. Saving is offered only
+  for a filter that is neither a ready list nor already saved.
+- `member_contacts` is insert-only. Contacting is discouraged, not blocked,
+  past `WEEKLY_CONTACT_LIMIT` (2 in 7 days) and between 21:00 and 09:00 Dhaka;
+  both numbers are ours until the client gives theirs.
+  `members.do_not_contact` hides the buttons and leaves the person out of the
+  call-list CSV (`export?list=calls`).
+- **`member_audit`** is written by triggers on `members` and
+  `member_payments`, never by the app, and refuses update, delete and
+  truncate. A new column worth tracking goes in the trigger's list.
+- CSV files share `lib/reports/csv.ts` (formula-safe cells, phones kept as
+  text, UTF-8 mark). A receipt's data comes from `lib/members/receipt-data.ts`
+  for both the member's page and the drawer.
+- On a link, wrap `buttonVariants({ variant: "outline" })` in `cn()`: unmerged,
+  the base's transparent border wins and the outline disappears.
+- Left out on purpose: push, SMS and the WhatsApp API (need an app or paid
+  accounts), article submissions, two-person approval and new staff roles,
+  age and upazila (the form doesn't ask). Filters run in memory: page in the
+  database before tens of thousands of members.
 
 ### Joining: photo, proof of identity, bKash (migration 0028)
 

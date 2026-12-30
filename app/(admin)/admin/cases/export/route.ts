@@ -8,6 +8,7 @@ import {
   getRangeSummary,
 } from "@/lib/content/chat-reports";
 import { getAdminLocale } from "@/lib/i18n/admin-server";
+import { cell, csvResponse, digitsCell } from "@/lib/reports/csv";
 import { addSheet, newWorkbook, xlsxResponse } from "@/lib/reports/workbook";
 import {
   chatCategoryLabel,
@@ -98,20 +99,6 @@ const sheets = {
     countedNote: "Suspicious chats are left out of the counts on this sheet.",
   },
 };
-
-/** RFC 4180 quoting. */
-function quote(text: string) {
-  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
-/**
- * A cell from visitor-supplied text. A leading = + - @ would run as a formula
- * when the file is opened in a spreadsheet, so it is neutralised first.
- */
-function cell(value: string | number | null | undefined) {
-  const text = value == null ? "" : String(value);
-  return quote(/^[=+\-@\t\r]/.test(text) ? `'${text}` : text);
-}
 
 /**
  * The Problem feed as a CSV or an Excel workbook (`?format=xlsx`), with the
@@ -232,22 +219,9 @@ export async function GET(request: Request) {
     headers[locale].map(cell).join(","),
     ...values.map((row) =>
       row
-        // Excel reads 01712345678 as a number and drops the 0; a formula that
-        // returns text keeps it. The phone is validated digits, so this is
-        // the one cell allowed to be a formula.
-        .map((value, index) => (index === 2 ? quote(`="${value}"`) : cell(value)))
+        .map((value, index) => (index === 2 ? digitsCell(String(value ?? "")) : cell(value)))
         .join(",")
     ),
   ];
-  const name = `${base}.csv`;
-
-  // The BOM makes Excel read the file as UTF-8; without it Bengali turns to
-  // mojibake.
-  return new Response(`﻿${lines.join("\r\n")}\r\n`, {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${name}"`,
-      "Cache-Control": "no-store",
-    },
-  });
+  return csvResponse(lines, `${base}.csv`);
 }

@@ -11,13 +11,15 @@ import {
   Mail,
   MessageCircle,
   Phone,
-  Search,
+  PhoneOutgoing,
   SlidersHorizontal,
   TrendingUp,
   UserRound,
 } from "lucide-react";
 
 import { ApplicantQueue, ReviewPaymentButton } from "./ApplicantQueue";
+import { LedgerLink } from "./ledger/LedgerLink";
+import { MemberFilterForm } from "./MemberFilterForm";
 import { MemberStatCards, type MemberStat, type StatChip } from "./MemberStatCards";
 import type { SparkPoint } from "@/components/admin/Sparkline";
 import { Reveal } from "@/components/members/Reveal";
@@ -26,12 +28,10 @@ import { buttonVariants } from "@/components/ui/button";
 import {
   filterMembers,
   memberQuery,
-  memberSegments,
   needsRenewal,
   NO_DISTRICT,
   type MemberFilters,
   type MemberListRow,
-  type MemberSegment,
   type PaymentWithMember,
 } from "@/lib/content/members";
 import type { AdminLocale } from "@/lib/i18n/admin";
@@ -39,16 +39,12 @@ import { formatTaka } from "@/lib/i18n/membership";
 import { addDays, buildGrowthSeries, dhakaToday, type GrowthRow } from "@/lib/members/growth";
 import { buildQueueItems } from "@/lib/members/queue-items";
 import {
-  bloodGroups,
   districtLabel,
   hasIdCard,
-  memberRoles,
   memberTagLabels,
   NEW_MEMBER_DAYS,
   professionLabel,
-  professions,
   roleLabel,
-  sortedDistricts,
   standingLabels,
   type MemberStanding,
 } from "@/lib/types/members";
@@ -63,6 +59,7 @@ const copy = {
     queueFailed: "অপেক্ষমাণ আবেদনগুলো পড়া যায়নি।",
     queueOpen: "পেমেন্ট পাতায় দেখুন",
     intro: "অনুমোদনের অপেক্ষায় থাকা আবেদন, সদস্যসংখ্যার গতি এবং নিবন্ধিত সকল সদস্য, এক পাতায়।",
+    outreach: "পুনঃযোগাযোগ",
     growthReport: "প্রবৃদ্ধির রিপোর্ট",
     settings: "ফি ও QR",
     total: "মোট সদস্য",
@@ -84,28 +81,13 @@ const copy = {
     next: "পরের পাতা",
     page: (n: string) => `পাতা ${n}`,
     showing: (from: string, to: string, total: string) => `${total} জনের মধ্যে ${from}–${to}`,
-    search: "খুঁজুন",
-    searchPlaceholder: "নাম, সদস্য নম্বর, ফোন বা ইমেইল",
     standing: "সদস্যপদ",
-    anyStanding: "সব",
-    paidOption: "ফি পরিশোধিত (সক্রিয় ও আজীবন)",
     pendingOption: "পেমেন্ট যাচাই বাকি",
     renewalOption: "নবায়ন বাকি",
     renewals: "নবায়নের জন্য যোগাযোগ করুন (৩০ দিনে শেষ হবে বা সম্প্রতি শেষ হয়েছে)",
     endsOn: (d: string) => `মেয়াদ ${d}`,
     district: "জেলা",
-    anyDistrict: "সব জেলা",
     noDistrict: "জেলা দেওয়া নেই",
-    profession: "পেশা",
-    anyProfession: "সব পেশা",
-    role: "যুক্ত হতে চান",
-    anyRole: "যেকোনো",
-    segment: "তালিকা",
-    anySegment: "সবাই",
-    newSegment: `নতুন (গত ${bnDays} দিনে)`,
-    blood: "রক্ত",
-    anyBlood: "সব",
-    apply: "দেখান",
     clear: "ছাঁকনি মুছুন",
     csv: "CSV",
     excel: "Excel",
@@ -156,6 +138,7 @@ const copy = {
     queueFailed: "The applications waiting for a decision could not be read.",
     queueOpen: "Open the payments page",
     intro: "Applications waiting for a decision, how membership is growing, and everyone who has registered, on one page.",
+    outreach: "Re-contact",
     growthReport: "Growth report",
     settings: "Fees & QR",
     total: "Total members",
@@ -177,28 +160,13 @@ const copy = {
     next: "Next page",
     page: (n: string) => `Page ${n}`,
     showing: (from: string, to: string, total: string) => `${from}–${to} of ${total}`,
-    search: "Search",
-    searchPlaceholder: "Name, member ID, phone or email",
     standing: "Membership",
-    anyStanding: "All",
-    paidOption: "Paid (active and lifetime)",
     pendingOption: "Payment to check",
     renewalOption: "Renewal due",
     renewals: "Due a renewal call (ending within 30 days or recently lapsed)",
     endsOn: (d: string) => `Ends ${d}`,
     district: "District",
-    anyDistrict: "All districts",
     noDistrict: "No district given",
-    profession: "Profession",
-    anyProfession: "All professions",
-    role: "Involvement",
-    anyRole: "Any",
-    segment: "List",
-    anySegment: "Everyone",
-    newSegment: `New (last ${NEW_MEMBER_DAYS} days)`,
-    blood: "Blood",
-    anyBlood: "All",
-    apply: "Show",
     clear: "Clear filters",
     csv: "CSV",
     excel: "Excel",
@@ -245,9 +213,6 @@ const copy = {
     idProof: "ID proof given",
   },
 };
-
-const fieldClass =
-  "h-11 w-full rounded-lg border border-input bg-surface px-3 text-sm text-foreground outline-none transition-ui hover:border-ink-400 focus:border-brand-600";
 
 const standingTone: Record<MemberStanding, "success" | "warning" | "neutral" | "brand"> = {
   active: "success",
@@ -529,9 +494,6 @@ export function MembersDashboard({
     value: standingBase.filter((m) => m.standing === standing).length,
   }));
 
-  const segmentLabel = (segment: MemberSegment) =>
-    segment === "new" ? t.newSegment : memberTagLabels[segment][locale];
-
   // Shortcuts to filters the form already has, each counted against the others.
   const quickFinds = [
     { label: t.advisors, next: { role: "advisor" } },
@@ -568,6 +530,10 @@ export function MembersDashboard({
           <p className="mt-1.5 max-w-2xl text-sm text-ink-600">{t.intro}</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Link href="/admin/members/outreach" className={buttonVariants({ variant: "outline" })}>
+            <PhoneOutgoing aria-hidden="true" />
+            {t.outreach}
+          </Link>
           <Link href="/admin/members/growth" className={buttonVariants({ variant: "outline" })}>
             <TrendingUp aria-hidden="true" />
             {t.growthReport}
@@ -583,7 +549,7 @@ export function MembersDashboard({
 
       {renewalCount > 0 && filters.standing !== "renewal" && (
         <Link
-          href={listHref({ ...filters, standing: "renewal" })}
+          href="/admin/members/outreach?standing=renewal"
           className="group flex items-center gap-3 rounded-2xl border border-ink-200 bg-surface px-5 py-3.5 text-sm font-medium text-ink-800 shadow-xs transition-ui hover:border-brand-300"
         >
           <BellRing className="size-5 shrink-0 text-warning" aria-hidden="true" />
@@ -748,96 +714,12 @@ export function MembersDashboard({
             </div>
           </div>
 
-          {/* Keyed on the filters: the selects are uncontrolled, and without a
-              remount a click in the district table or the status list would
-              leave them showing the old values, which "Show" would then submit. */}
-          <form
-            key={query}
+          <MemberFilterForm
+            locale={locale}
+            filters={filters}
             action="/admin/members#directory"
-            method="get"
-            className="mt-4 grid grid-cols-2 gap-3 border-y border-ink-200 bg-surface-sunken/60 p-5 @2xl:grid-cols-3 @5xl:grid-cols-4"
-          >
-            <label className="col-span-2 text-sm font-medium text-ink-700 @2xl:col-span-3 @5xl:col-span-2">
-              {t.search}
-              <span className="relative mt-1.5 block">
-                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-400" aria-hidden="true" />
-                <input name="q" defaultValue={filters.q} placeholder={t.searchPlaceholder} className={cn(fieldClass, "pl-9")} />
-              </span>
-            </label>
-            <label className="text-sm font-medium text-ink-700">
-              {t.segment}
-              <select name="segment" defaultValue={filters.segment} className={cn(fieldClass, "mt-1.5")}>
-                <option value="">{t.anySegment}</option>
-                {memberSegments.map((segment) => (
-                  <option key={segment} value={segment}>
-                    {segmentLabel(segment)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="text-sm font-medium text-ink-700">
-              {t.standing}
-              <select name="standing" defaultValue={filters.standing} className={cn(fieldClass, "mt-1.5")}>
-                <option value="">{t.anyStanding}</option>
-                {STANDING_ORDER.map((s) => (
-                  <option key={s} value={s}>
-                    {standingLabels[s][locale]}
-                  </option>
-                ))}
-                <option value="paid">{t.paidOption}</option>
-                <option value="pending">{t.pendingOption}</option>
-                <option value="renewal">{t.renewalOption}</option>
-              </select>
-            </label>
-            <label className="text-sm font-medium text-ink-700">
-              {t.district}
-              <select name="district" defaultValue={filters.district} className={cn(fieldClass, "mt-1.5")}>
-                <option value="">{t.anyDistrict}</option>
-                {sortedDistricts(locale).map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d[locale]}
-                  </option>
-                ))}
-                <option value={NO_DISTRICT}>{t.noDistrict}</option>
-              </select>
-            </label>
-            <label className="text-sm font-medium text-ink-700">
-              {t.profession}
-              <select name="profession" defaultValue={filters.profession} className={cn(fieldClass, "mt-1.5")}>
-                <option value="">{t.anyProfession}</option>
-                {professions.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p[locale]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="text-sm font-medium text-ink-700">
-              {t.role}
-              <select name="role" defaultValue={filters.role} className={cn(fieldClass, "mt-1.5")}>
-                <option value="">{t.anyRole}</option>
-                {memberRoles.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r[locale]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="text-sm font-medium text-ink-700">
-              {t.blood}
-              <select name="blood" defaultValue={filters.blood} className={cn(fieldClass, "mt-1.5")}>
-                <option value="">{t.anyBlood}</option>
-                {bloodGroups.map((g) => (
-                  <option key={g} value={g}>
-                    {g}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button type="submit" className={buttonVariants({ className: "self-end" })}>
-              {t.apply}
-            </button>
-          </form>
+            className="mt-4 border-y border-ink-200 bg-surface-sunken/60 p-5"
+          />
 
           <nav aria-label={t.quick} className="flex flex-wrap items-center gap-2 px-5 pt-4">
             <span className="me-1 text-sm font-medium text-ink-600">{t.quick}</span>
@@ -934,9 +816,9 @@ export function MembersDashboard({
                               )}
                             </span>
                             <div className="min-w-0">
-                              <Link href={`/admin/members/${m.id}`} className="font-medium text-ink-900 hover:text-brand-700 hover:underline">
+                              <LedgerLink memberId={m.id} className="font-medium text-ink-900 hover:text-brand-700 hover:underline">
                                 {m.full_name}
-                              </Link>
+                              </LedgerLink>
                               <p className="text-xs text-ink-500">
                                 <span className="tabular-nums">{m.member_code ?? t.noId}</span>
                                 {hasIdCard(m) && (

@@ -292,6 +292,8 @@ export type MemberRow = {
   designation: string | null;
   designation_en: string | null;
   joined_at: string | null;
+  /** Asked not to be called or messaged (migration 0035). */
+  do_not_contact?: boolean;
   /** Printed in the ID card's QR; resolves through verify_member_card(). */
   verify_token: string;
   created_at: string;
@@ -333,6 +335,8 @@ export type PaymentRow = {
   screenshot_path: string | null;
   status: PaymentStatus;
   reject_reason: string | null;
+  /** The admin who decided it; only admin reads turn it into a name. */
+  reviewed_by?: string | null;
   reviewed_at: string | null;
   created_at: string;
 };

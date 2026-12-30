@@ -2,19 +2,18 @@ import Link from "next/link";
 import { CheckCircle2, CircleX, Clock, IdCard } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button";
-import { formatCardDate, formatDhakaDate, formatTaka, membershipCopy } from "@/lib/i18n/membership";
+import { formatCardDate, membershipCopy } from "@/lib/i18n/membership";
 import { cardFrontData } from "@/lib/members/card-front";
-import type { ReceiptData } from "@/lib/members/receipt";
-import { SITE_ORIGIN } from "@/lib/site";
-import { hasIdCard, paymentMethodLabels, planLabels, type MemberRow, type PaymentRow } from "@/lib/types/members";
+import { receiptData, receiptNumber } from "@/lib/members/receipt-data";
+import { hasIdCard, type MemberRow, type PaymentRow } from "@/lib/types/members";
 import { cn } from "@/lib/utils";
 import { MemberCardPreview } from "./MemberCardPreview";
 import { ReceiptView } from "./ReceiptView";
 
 const looks = {
-  pending: { icon: Clock, tone: "warning", className: "text-warning" },
-  approved: { icon: CheckCircle2, tone: "success", className: "text-success" },
-  rejected: { icon: CircleX, tone: "danger", className: "text-danger" },
+  pending: { icon: Clock, className: "text-warning" },
+  approved: { icon: CheckCircle2, className: "text-success" },
+  rejected: { icon: CircleX, className: "text-danger" },
 } as const;
 
 /**
@@ -34,47 +33,9 @@ export function PaymentOutcome({
   const t = copy.receipt;
   const look = looks[payment.status];
   const Icon = look.icon;
-  const number = payment.id.slice(0, 8).toUpperCase();
+  const number = receiptNumber(payment.id);
 
-  const receipt: ReceiptData = {
-    locale,
-    logoUrl: "/logo (1).png",
-    org: copy.card.org,
-    orgOther: copy.card.orgOther,
-    title: t.title,
-    status: { tone: look.tone, text: copy.account.status[payment.status] },
-    rows: [
-      { label: t.number, value: number, mono: true },
-      { label: t.date, value: formatDhakaDate(payment.created_at, locale) },
-      { label: t.name, value: locale === "en" ? member.full_name_en || member.full_name : member.full_name },
-      { label: t.phone, value: member.phone },
-      { label: copy.account.plan, value: planLabels[payment.plan][locale] },
-      {
-        label: copy.pay.months,
-        value:
-          payment.months === null
-            ? copy.card.lifetimeValid
-            : payment.months === 12
-              ? copy.pay.yearOption
-              : copy.pay.monthOption(payment.months.toLocaleString(locale === "bn" ? "bn-BD" : "en-IN")),
-      },
-      { label: t.method, value: paymentMethodLabels[payment.method][locale] },
-      { label: "TrxID", value: payment.trx_id, mono: true },
-      ...(payment.paid_from ? [{ label: t.from, value: payment.paid_from }] : []),
-    ],
-    total: {
-      label: t.total,
-      value: formatTaka(payment.amount, locale),
-      // The fee of the day isn't kept with the payment, so it isn't quoted.
-      note: payment.admission ? t.withAdmission : null,
-    },
-    footnote: {
-      pending: t.footPending,
-      approved: t.footApproved(formatDhakaDate(payment.reviewed_at ?? payment.created_at, locale)),
-      rejected: t.footRejected,
-    }[payment.status],
-    site: new URL(SITE_ORIGIN).host,
-  };
+  const receipt = receiptData(member, payment, locale);
 
   const real = hasIdCard(member);
   const card = real
